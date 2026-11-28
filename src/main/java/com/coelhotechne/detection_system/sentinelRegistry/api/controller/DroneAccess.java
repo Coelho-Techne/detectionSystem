@@ -2,11 +2,12 @@ package com.coelhotechne.detection_system.sentinelRegistry.api.controller;
 
 final class DroneAccess {
     static final String READ = "hasAnyRole('ADMIN','TECHNICIAN','HOME_USER','AI_USER')";
-    static final String HANDLE = "hasAnyRole('ADMIN','TECHNICIAN','HOME_USER')";
+    static final String EDIT = "hasAnyRole('ADMIN','TECHNICIAN')";
+    static final String ONLY_ADM = "hasRole('ADMIN')";
 
-    static final String READ_AGENT = READ + " and @agentGuard.check('ALERT_READ')";
-    static final String ACKNOWLEDGE = HANDLE + " and @agentGuard.check('ALERT_ACKNOWLEDGE')";
-    static final String RESOLVE = HANDLE + " and @agentGuard.check('ALERT_RESOLVE')";
+    static final String READ_AGENT = READ + " and @agentGuard.check('DEVICE_READ')";
+    static final String EDIT_AGENT = EDIT + " and @agentGuard.check('DEVICE_UPDATE')";
+    static final String CONTROLLER = "hasAuthority('NODE_ROLE_DRONE_CONTROLLER')";
 
     private DroneAccess(){}
 }
