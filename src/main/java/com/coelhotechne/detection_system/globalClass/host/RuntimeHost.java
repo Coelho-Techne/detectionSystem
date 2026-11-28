@@ -9,7 +9,7 @@ public record RuntimeHost(
         String osVersion,
         CpuArchitecture architecture,
         int cpuCores,
-        long MaxMemoryMb,
+        long maxMemoryMb,
         String javaVersion
 ) {
     public static RuntimeHost current(){
@@ -20,7 +20,8 @@ public record RuntimeHost(
                 osName,
                 System.getProperty("os.version"),
                 CpuArchitecture.detect(System.getProperty("os.arch")),
-                Runtime.getRuntime().maxMemory() /(1024*1024),
+                Runtime.getRuntime().availableProcessors(),
+                Runtime.getRuntime().maxMemory() / (1024 * 1024),
                 System.getProperty("java.version"));
     }
 
