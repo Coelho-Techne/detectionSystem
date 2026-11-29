@@ -8,7 +8,7 @@ import java.util.UUID;
 public record SystemNodePrincipal(
         UUID nodeId,
         String nodeIdentifier,
-        SystemNodeRole rode
+        SystemNodeRole role
 ) implements AuthenticatedPrincipal {
 
     @Override
