@@ -1,0 +1,24 @@
+package com.coelhotechne.detection_system.serverCoupling.application;
+
+import com.coelhotechne.detection_system.serverCoupling.api.dto.SystemNodeCreatedResponse;
+import com.coelhotechne.detection_system.serverCoupling.api.dto.SystemNodeRegisterRequest;
+import com.coelhotechne.detection_system.serverCoupling.api.dto.SystemNodeResponse;
+import com.coelhotechne.detection_system.serverCoupling.api.dto.SystemNodeUpdateRequest;
+import com.coelhotechne.detection_system.serverCoupling.domain.SystemNode;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface SystemNodeService extends JpaRepository<SystemNode, UUID> {
+    Page<SystemNodeResponse>listPage(Pageable pageable);
+    SystemNodeResponse getNode(UUID nodeId);
+    SystemNodeCreatedResponse createNode(SystemNodeRegisterRequest request);
+    SystemNodeResponse updateNode(UUID nodeId, SystemNodeUpdateRequest request);
+    void deleteNode(UUID nodeId);
+    //::::::::::::::::::::::::::::::::: Until :::::::::::::::::::::::::::::::::
+    SystemNode requireNode(UUID nodeId);
+    Optional<String> identifierOf(UUID nodeId);
+}
