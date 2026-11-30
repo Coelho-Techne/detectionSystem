@@ -9,16 +9,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface SystemNodeService extends JpaRepository<SystemNode, UUID> {
+public interface SystemNodeService{
+    List<SystemNodeResponse> listAll();
     Page<SystemNodeResponse>listPage(Pageable pageable);
     SystemNodeResponse getNode(UUID nodeId);
     SystemNodeCreatedResponse createNode(SystemNodeRegisterRequest request);
     SystemNodeResponse updateNode(UUID nodeId, SystemNodeUpdateRequest request);
     void deleteNode(UUID nodeId);
     //::::::::::::::::::::::::::::::::: Until :::::::::::::::::::::::::::::::::
+    SystemNodeCreatedResponse rotateKey(UUID nodeId);
+    SystemNodeResponse resetMachineBinding(UUID nodeId);
     SystemNode requireNode(UUID nodeId);
     Optional<String> identifierOf(UUID nodeId);
 }
