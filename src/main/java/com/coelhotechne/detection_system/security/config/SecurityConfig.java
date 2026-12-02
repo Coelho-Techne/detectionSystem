@@ -10,6 +10,8 @@ import com.coelhotechne.detection_system.security.domain.jwt.JwtAuthenticationFi
 import com.coelhotechne.detection_system.security.domain.jwt.JwtTokenProvider;
 import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimitFilter;
 import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimiter;
+import com.coelhotechne.detection_system.serverCoupling.application.SystemNodeAuthenticator;
+import com.coelhotechne.detection_system.serverCoupling.security.SystemNodeAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,11 +41,12 @@ import java.util.List;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
-    private final CustomUserDetailsService userDetailsService;
+    private final AuthRateLimiter limiter;
     private final JwtTokenProvider jwtTokenProvider;
+    private final CustomUserDetailsService userDetailsService;
+    private final SystemNodeAuthenticator systemNodeAuthenticator;
     private final CamDeviceAuthenticationProvider camDeviceAuthenticationProvider;
     private final SensorDeviceAuthenticationProvider sensorDeviceAuthenticationProvider;
-    private final AuthRateLimiter limiter;
 
     @Value("${springdoc.api-docs.enabled:false}")
     private boolean apiDocsEnabled;
@@ -74,7 +77,7 @@ public class SecurityConfig {
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtTokenProvider,userDetailsService);
         CamAccessKeyAuthenticationFilter camDeviceFilter = new CamAccessKeyAuthenticationFilter(authenticationManager);
         SensorAccessKeyAuthenticationFilter sensorDeviceFilter = new SensorAccessKeyAuthenticationFilter(authenticationManager);
-
+        SystemNodeAuthenticationFilter systemNodeFilter= new SystemNodeAuthenticationFilter(systemNodeAuthenticator);
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -84,7 +87,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                             .requestMatchers(HttpMethod.POST,"/api/v1/cam/*/auth", "/api/v1/sensor/*/auth").permitAll()
                             .requestMatchers(HttpMethod.POST,"/api/v1/device/*/authenticate").permitAll()
-                            .requestMatchers(HttpMethod.POST,"/api/v1/agent/*/heartbeat").permitAll()
+                            .requestMatchers(HttpMethod.POST,"/api/v1/agent/*/heartbeat","/api/v1/*/heartbeat").permitAll()
                             .requestMatchers("/ws","/ws/**").permitAll()
                             .requestMatchers(HttpMethod.GET,"/actuator/health","/actuator/health/**").permitAll()
                             .requestMatchers("/api/v1/cam/*/homologation/**", "/api/v1/sensor/*/homologation/**")
@@ -101,7 +104,8 @@ public class SecurityConfig {
                 .addFilterBefore(new AuthRateLimitFilter(limiter),UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(camDeviceFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(sensorDeviceFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(sensorDeviceFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(systemNodeFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }
