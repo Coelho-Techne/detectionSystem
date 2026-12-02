@@ -8,12 +8,14 @@ import com.coelhotechne.detection_system.device.api.dto.DeviceResponse;
 import com.coelhotechne.detection_system.device.api.dto.auth.DeviceKeyGenerator;
 import com.coelhotechne.detection_system.device.domain.Device;
 import com.coelhotechne.detection_system.device.exceptions.DeviceIsAgentException;
+import com.coelhotechne.detection_system.device.exceptions.DeviceIsDroneException;
 import com.coelhotechne.detection_system.device.exceptions.DeviceNotFoundException;
 import com.coelhotechne.detection_system.device.infrastructure.DeviceAlertSubscriptionRepository;
 import com.coelhotechne.detection_system.device.infrastructure.DeviceRepository;
 
 import com.coelhotechne.detection_system.globalClass.security.AccessKeyHasher;
 import com.coelhotechne.detection_system.security.event.SessionRevocationEvent;
+import com.coelhotechne.detection_system.sentinelRegistry.domain.Drone;
 import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
@@ -49,6 +51,9 @@ public class DeviceServiceImp implements DeviceService{
         Device device = requireDevice(deviceId);
         if (device instanceof AutonomousDevice){
             throw new DeviceIsAgentException(deviceId);
+        }
+        if (device instanceof Drone){
+            throw new DeviceIsDroneException(deviceId);
         }
         return device;
     }
