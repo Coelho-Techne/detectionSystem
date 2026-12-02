@@ -1,9 +1,11 @@
 package com.coelhotechne.detection_system.cluster.application;
 
+import com.coelhotechne.detection_system.cluster.config.CloudEnvironment;
 import com.coelhotechne.detection_system.cluster.config.ClusterProperties;
 import com.coelhotechne.detection_system.cluster.domain.ServerClusterNode;
 import com.coelhotechne.detection_system.cluster.domain.enums.NodeStatus;
 import com.coelhotechne.detection_system.cluster.infrastructure.ServerNodeRepository;
+import com.coelhotechne.detection_system.globalClass.host.RuntimeHost;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.scheduling.TaskScheduler;
@@ -21,11 +23,15 @@ import java.util.concurrent.ScheduledFuture;
 @Service
 public class ClusterCoordinator {
 
-    private final ServerNodeRepository repository;
-    private final ClusterProperties properties;
-    private final TaskScheduler scheduler;
-    private final TransactionTemplate tx;
     private final Clock clock;
+    private final RuntimeHost host;
+    private final String appVersion;
+    private final CloudEnvironment cloud;
+    private final TransactionTemplate tx;
+    private final TaskScheduler scheduler;
+    private final ClusterProperties properties;
+    private final ServerNodeRepository repository;
+
 
 
     private volatile ScheduledFuture<?> heartbeatTask;
@@ -35,12 +41,17 @@ public class ClusterCoordinator {
                               ClusterProperties properties,
                               TaskScheduler scheduler,
                               PlatformTransactionManager transactionManager,
-                              Clock clock){
+                              Clock clock,
+                              CloudEnvironment cloud){
         this.repository = repository;
         this.properties = properties;
         this.scheduler = scheduler;
         this.tx = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.cloud = cloud != null ? cloud : CloudEnvironment.UNKNOWN;
+        this.host = RuntimeHost.current();
+        String version = ClusterCoordinator.class.getPackage().getImplementationVersion();
+        this.appVersion = version !=null ? version : "dev";
     }
 
     public void start(){
@@ -99,6 +110,10 @@ public class ClusterCoordinator {
         return properties.nodeId();
     }
     public boolean isEnabled(){return properties.isEnabled();}
+
+    public CloudEnvironment cloud(){
+        return cloud;
+    }
 
     public boolean isHeartbeatStale(){
         Instant last = lastSuccessfulHeartbeat;
