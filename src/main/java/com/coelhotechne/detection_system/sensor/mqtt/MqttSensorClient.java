@@ -34,7 +34,6 @@ public class MqttSensorClient implements MqttCallbackExtended{
             "home/+/+/telemetry",
             "home/+/+/selftest"
     }; // status | telemetry | detection
-    private static final int[] EVENT_QOS = {1, 1, 1, 1};
 
     private final MqttClient client;
     private final MqttConnectOptions options;
