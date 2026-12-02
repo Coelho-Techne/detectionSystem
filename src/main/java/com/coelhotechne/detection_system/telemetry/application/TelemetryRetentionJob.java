@@ -45,7 +45,7 @@ public class TelemetryRetentionJob {
     }
     @Scheduled(cron = "${telemetry.retention.cron:0 30 3 * * *}")
     public void purge(){
-        lockService.runExclusively("telemetry-retention",Duration.ofHours(1),Duration.ofMinutes(10),this::purge);
+        lockService.runExclusively("telemetry-retention",Duration.ofHours(1),Duration.ofMinutes(10),this::purgeNow);
     }
     void purgeNow(){
         if (retention.isZero() || retention.isNegative()){
