@@ -1,6 +1,8 @@
 package com.coelhotechne.detection_system.telemetry.infrastructure;
 
+import com.coelhotechne.detection_system.telemetry.domain.TelemetryThresholdState;
 import com.coelhotechne.detection_system.telemetry.event.TelemetryThresholdEvent.Band;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,7 +11,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface TelemetryThresholdStateRepository {
+public interface TelemetryThresholdStateRepository extends JpaRepository<TelemetryThresholdState,String> {
 
     @Query("select s.band from TelemetryThresholdState s where s.key = :key")
     Optional<Band>findBand(@Param("key")String key);
