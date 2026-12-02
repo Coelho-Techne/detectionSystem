@@ -8,6 +8,7 @@ public enum Role {
     TECHNICIAN("Technician"),//TECNICO RESPONSAVEL A DISTANCIA OU PRESENCIAL
     AI_USER("AI User"),//IA apenas de leitura, ainda não autorizada a realizar alteracoes.
     HOME_USER("Home User"),
+    SYSTEM_NODE("System Node"), // servidor de auteracoes
     DEVICE_USER("Device User"),
     DEVELOPER("Developer"); //desenvolvedor nao presente no local
 
