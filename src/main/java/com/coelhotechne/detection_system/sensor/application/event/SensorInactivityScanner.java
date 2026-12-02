@@ -49,7 +49,7 @@ public class SensorInactivityScanner {
     }
     @Scheduled(fixedDelayString = "${sensor.inactivity.scan-interval-ms:30000}")
     public void markStaleSensorDisconnected(){
-    lockService.runExclusively("sensor-inactivity.scan",Duration.ofMillis(5),lockAtLeastFor,this::sweep);
+    lockService.runExclusively("sensor-inactivity-scan",Duration.ofMillis(5),lockAtLeastFor,this::sweep);
     }
 
 
