@@ -3,7 +3,6 @@ package com.coelhotechne.detection_system.security.ratelimit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.awt.*;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
