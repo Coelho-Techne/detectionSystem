@@ -8,6 +8,8 @@ import com.coelhotechne.detection_system.cluster.infrastructure.ServerNodeReposi
 import com.coelhotechne.detection_system.globalClass.host.RuntimeHost;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -16,7 +18,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ScheduledFuture;
 
 @Log4j2
@@ -53,7 +57,7 @@ public class ClusterCoordinator {
         String version = ClusterCoordinator.class.getPackage().getImplementationVersion();
         this.appVersion = version !=null ? version : "dev";
     }
-
+    @EventListener(ApplicationReadyEvent.class)
     public void start(){
         if (!properties.isEnabled()){
             log.info("Cluster disabled (cluster.enabled=false): running as a single instance");
@@ -61,7 +65,9 @@ public class ClusterCoordinator {
         }
         heartbeat();
         heartbeatTask = scheduler.scheduleWithFixedDelay(this::heartbeat, properties.heartbeatInterval());
-        log.info("Cluster node '{}' started (heartbeat {}, timeout {})",properties.nodeId(),properties.heartbeatInterval(),properties.nodeTimeout());
+        log.info("Cluster node '{}' started (heartbeat {}, timeout {}) on {} {} region={} zone={} instance={}",
+                properties.nodeId(), properties.heartbeatInterval(), properties.nodeTimeout(),
+                cloud.provider(), cloud.runtime(), cloud.region(), cloud.zone(), cloud.instanceId());
     }
 
     void heartbeat(){
@@ -70,15 +76,23 @@ public class ClusterCoordinator {
                 Instant now = clock.instant();
                 ServerClusterNode self = repository.findById(properties.nodeId()).orElse(null);
                 if (self == null){
-                    repository.save(new ServerClusterNode(properties.nodeId(), hostname(),now));
+                    ServerClusterNode created = new ServerClusterNode(properties.nodeId(),host.hostname(),now);
+                    created.describe(cloud,host,appVersion);
+                    repository.save(created);
                 }else if (self.getStatus() != NodeStatus.UP){
-                    self.restart(hostname(),now);
+                    self.restart(host.hostname(),now);
+                    self.describe(cloud,host,appVersion);
                 }else {
                     self.heartbeat(now);
+                    self.describe(cloud,host,appVersion);
                 }
                 int stale = repository.markStale(now.minus(properties.nodeTimeout()),NodeStatus.UP,NodeStatus.DOWN);
                 if (stale>0){
                     log.warn("Cluster: {} node(s) without heartbeat for {} marked DOWN", stale, properties.nodeTimeout());
+                }
+                int purged = repository.deleteGone(now.minus(properties.nodeRetention()), EnumSet.of(NodeStatus.LEFT,NodeStatus.DOWN));
+                if (purged > 0){
+                    log.info("Cluster: {} node(s) gone for more than {} removed", purged, properties.nodeRetention());
                 }
             });
             lastSuccessfulHeartbeat = clock.instant();
@@ -106,15 +120,20 @@ public class ClusterCoordinator {
     public List<ServerClusterNode>activeNodes(){
         return tx.execute(s->repository.findByStatusOrderByNodeId(NodeStatus.UP));
     }
-    public String nodeId(){
-        return properties.nodeId();
+    public List<ServerClusterNode>allNodes(){
+        return tx.execute(s->repository.findAllByOrderByNodeId());
+    }
+    public Optional<ServerClusterNode>self(){
+        return tx.execute(s->repository.findById(properties.nodeId()));
     }
     public boolean isEnabled(){return properties.isEnabled();}
 
     public CloudEnvironment cloud(){
         return cloud;
     }
-
+    public String nodeId(){
+        return properties.nodeId();
+    }
     public boolean isHeartbeatStale(){
         Instant last = lastSuccessfulHeartbeat;
         return last == null || last.isBefore(clock.instant().minus(properties.nodeTimeout()));
