@@ -2,7 +2,6 @@ package com.coelhotechne.detection_system.cluster.application;
 
 import com.coelhotechne.detection_system.cluster.config.ClusterProperties;
 import com.coelhotechne.detection_system.cluster.infrastructure.ClusterLeaseRepository;
-import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
