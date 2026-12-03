@@ -2,7 +2,6 @@ package com.coelhotechne.detection_system.cluster.bus;
 
 import com.coelhotechne.detection_system.alert.notification.AlertNotification;
 
-import java.lang.reflect.Type;
 import java.util.List;
 import java.util.UUID;
 
