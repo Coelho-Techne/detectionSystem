@@ -30,7 +30,7 @@ public class ClusterBusDispatcher implements ClusterBusListener{
             log.warn("Cluster bus: unreadable message discarded ({})",ex.getOriginalMessage());
             return;
         }
-        if (message==null|| properties.nodeId().equals(message.origin())){
+        if (message==null || message.type() == null || properties.nodeId().equals(message.origin())){
             return;
         }
         switch (message.type()){
@@ -40,11 +40,12 @@ public class ClusterBusDispatcher implements ClusterBusListener{
                 }
             }
             case ALERT_DELIVER -> {
-                if (message.alert() !=null){
+                if (message.alert() !=null || !message.deviceIds().isEmpty()){
                     alertChannel.deliverToDevices(message.alert(),message.deviceIds());
                 }
             }
             case SESSIONS_REVOKED -> sessionRegistry.closeSessionsOf(message.principals());
+            default -> log.debug("Cluster bus: message type {} ignored",message.type());
         }
     }
 }
