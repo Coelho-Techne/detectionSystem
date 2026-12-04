@@ -16,8 +16,8 @@ public record CamProbeProperties (List<String> allowedNetworks,Boolean allowLoop
     }
 
     public String rejectionReason(InetAddress address){
-        if (!allowLoopback && (address.isLoopbackAddress() || address.isAnyLocalAddress())
-        || address.isLinkLocalAddress() || address.isMulticastAddress()){
+        if (!allowLoopback && (address.isLoopbackAddress() || address.isAnyLocalAddress()
+        || address.isLinkLocalAddress() || address.isMulticastAddress())){
             return "loopback, link-local, multicast and wildcard addresses are not allowed";
         }
         if (allowedNetworks.isEmpty()){
