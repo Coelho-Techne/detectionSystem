@@ -57,7 +57,7 @@ public class PropertiesCamCredentialResolver implements CamCredentialResolver{
         }
         @Override
         public String toString(){
-            return "Entry[username="+username+"password=***********, hosts="+hosts+", allowBasic="+allowBasic+"]";
+            return "Entry[username="+username+", password=***********, hosts="+hosts+", allowBasic="+allowBasic+"]";
         }
     }
 }
