@@ -1,7 +1,7 @@
 package com.coelhotechne.detection_system.alert.config;
 
 import lombok.extern.log4j.Log4j2;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Log4j2
-@Configuration
+@Component
 public class StompSessionRegistry implements WebSocketHandlerDecoratorFactory {
     private final Map<String, WebSocketSession>sessions = new ConcurrentHashMap<>();
     private final Map<String, String>principalBySession = new ConcurrentHashMap<>();
@@ -39,7 +39,10 @@ public class StompSessionRegistry implements WebSocketHandlerDecoratorFactory {
 
 
     public void bind(String sessionId,String principal){
-        if (sessionId !=null && principal !=null){
+        if (sessionId == null && principal ==null){
+            return;
+        }
+        if (sessions.containsKey(sessionId)){
             principalBySession.put(sessionId,principal);
         }
     }
