@@ -13,11 +13,16 @@ import com.coelhotechne.detection_system.sensor.domain.enums.SensorNiche;
 import com.coelhotechne.detection_system.sensor.domain.enums.SensorStatus;
 import com.coelhotechne.detection_system.sensor.event.SensorPowerSupplyEvent;
 import com.coelhotechne.detection_system.sensor.event.SensorStatusEvent;
+import com.coelhotechne.detection_system.sentinelRegistry.domain.enums.DroneEventSeverity;
+import com.coelhotechne.detection_system.sentinelRegistry.event.DroneFlightEventRecorded;
+import com.coelhotechne.detection_system.serverCoupling.domain.enums.SystemNodeRole;
+import com.coelhotechne.detection_system.serverCoupling.event.SystemNodeConnectivityEvent;
 import com.coelhotechne.detection_system.telemetry.domain.enums.TelemetryMetric;
 import com.coelhotechne.detection_system.telemetry.event.TelemetryThresholdEvent;
 import com.coelhotechne.detection_system.zone.domain.enums.ZoneType;
 
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -239,6 +244,84 @@ public final class AlertRules {
     }
     private static String prefix(UUID sensorId, AlertType type){
         return AlertDecision.key(AlertSourceType.SENSOR,sensorId,type);
+    }
+
+    public static AlertRuleOutcome forDroneEvent(DroneFlightEventRecorded event){
+    UUID id = event.droneId();
+    String name = event.droneName() == null ? String.valueOf(id) : event.droneName();
+    String what = event.eventType().name().toLowerCase(Locale.ROOT).replace("_"," ");
+    String linkKey = AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.CONNECTION_LOST,"LINK");
+    String gpsKey =AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.CONNECTION_LOST,"GPS");
+    String batteryKey = AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.RESOURCE_LOW);
+    String geofenceKey = AlertDecision.key(AlertSourceType.DEVICE, id, AlertType.STATE_CHANGED,"GEOFENCE");
+
+    return switch (event.eventType()){
+        case LINK_LOST ->  AlertRuleOutcome.raise(drone(event,AlertCategory.COMMUNICATION,AlertType.CONNECTION_LOST,Severity.HIGH, "Drone: "+ name +", link lost",linkKey));
+        case LINK_RESTORED -> AlertRuleOutcome.clear(linkKey);
+        case GPS_LOST -> AlertRuleOutcome.raise(drone(event,AlertCategory.COMMUNICATION,AlertType.CONNECTION_LOST,Severity.MEDIUM,"Drone: "+ name+", GPS lost",gpsKey));
+        case GPS_RESTORED -> AlertRuleOutcome.clear(gpsKey);
+        case LOW_BATTERY -> AlertRuleOutcome.raise(drone(event,AlertCategory.RESOURCE,AlertType.RESOURCE_LOW,Severity.MEDIUM,"Drone: "+name+", battery low ",batteryKey));
+        case CRITICAL_BATTERY -> AlertRuleOutcome.raise(drone(event,AlertCategory.RESOURCE,AlertType.RESOURCE_LOW,Severity.HIGH,"Drone: "+name+", battery critical ",batteryKey));
+        case LANDED -> AlertRuleOutcome.clear(batteryKey,geofenceKey);
+        case GEOFENCE_BREACH -> AlertRuleOutcome.raise(drone(event,AlertCategory.SECURITY,AlertType.STATE_CHANGED,Severity.HIGH,"Drone: "+name+" geofence breach",geofenceKey));
+        case EMERGENCY_LANDING,MOTOR_FAILURE ->AlertRuleOutcome.raise(drone(event,AlertCategory.SYSTEM,AlertType.STATE_CHANGED,Severity.CRITICAL,"Drone: "+name+" "+what,
+                AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.STATE_CHANGED,event.eventType()))) ;
+        case SENSOR_FAILURE,MAINTENANCE_REQUIRED ->AlertRuleOutcome.raise(drone(event,AlertCategory.SYSTEM,AlertType.ANOMALY_DETECTED,Severity.MEDIUM,"Drone: "+name+" "+what,
+                AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.ANOMALY_DETECTED,event.eventType())));
+        default -> event.severity() == DroneEventSeverity.CRITICAL ? AlertRuleOutcome.raise(drone(event,AlertCategory.SYSTEM,AlertType.ANOMALY_DETECTED,Severity.HIGH,"Drone: "+name+" "+what,
+                AlertDecision.key(AlertSourceType.DEVICE,id,AlertType.ANOMALY_DETECTED,event.eventType()))): AlertRuleOutcome.NONE;
+    };
+
+    }
+    private static AlertDecision drone(DroneFlightEventRecorded event,
+                                       AlertCategory category,
+                                       AlertType type,
+                                       Severity severity,
+                                       String title,
+                                       String key){
+        return new AlertDecision(
+                category,
+                type,
+                severity,
+                AlertSourceType.DEVICE,
+                event.droneId(),
+                null,
+                null,
+                title,
+                event.message(),
+                key,
+                event.occurredAt()
+        );
+    }
+    private static final Set<SystemNodeRole>CRITICAL_NODE_ROLES = EnumSet.of(
+            SystemNodeRole.DRONE_CONTROLLER,
+            SystemNodeRole.EDGE_GATEWAY,
+            SystemNodeRole.VIDEO_RECORDER
+    );
+    public static AlertRuleOutcome forSystemNode(SystemNodeConnectivityEvent event){
+        String key = AlertDecision.key(
+                AlertSourceType.SYSTEM,
+                event.nodeId(),
+                AlertType.CONNECTION_LOST,
+                "NODE");
+        if (event.online()){
+            return AlertRuleOutcome.clear(key);
+        }
+
+        Severity severity = CRITICAL_NODE_ROLES.contains(event.role()) ? Severity.HIGH : Severity.MEDIUM;
+        return AlertRuleOutcome.raise(new AlertDecision(
+                AlertCategory.COMMUNICATION,
+                AlertType.CONNECTION_LOST,
+                severity,
+                AlertSourceType.SYSTEM,
+                event.nodeId(),
+                null,
+                null,
+                "Node " + event.nodeIdentifier() + " offline",
+                "No heartbeat from "+event.role() + " node "+ event.nodeIdentifier(),
+                key,
+                event.occurredAt()
+        ));
     }
 
 }
