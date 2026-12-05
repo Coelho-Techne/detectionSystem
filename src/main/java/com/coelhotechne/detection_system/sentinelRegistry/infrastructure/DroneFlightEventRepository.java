@@ -15,8 +15,15 @@ import java.util.List;
 import java.util.UUID;
 
 public interface DroneFlightEventRepository extends JpaRepository<DroneFlightEvent, UUID> {
+    @Query("select e.eventId from DroneFlightEvent e where e.droneId = :droneId and e.eventId in :ids")
     List<UUID>findExistingEventIds(@Param("droneId")UUID droneId, @Param("ids")Collection<UUID>ids);
 
+
+    @Query("""
+            select e from DroneFlightEvent e
+             where e.droneId = :droneId and e.eventType in :types
+               and e.occurredAt >= :from and e.occurredAt < :to
+            """)
     Page<DroneFlightEvent>findWindow(@Param("droneId")UUID droneId,
                                      @Param("types")Collection<DroneEventType>types,
                                      @Param("from")Instant from,
