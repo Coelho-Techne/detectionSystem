@@ -29,17 +29,17 @@ public class SystemNodeController {
 
     private final SystemNodeService service;
 
-    @PreAuthorize(SystemNodeAccess.READ)
+    @PreAuthorize(SystemNodeAccess.READ_EDIT)
     @GetMapping
     public ResponseEntity<List<SystemNodeResponse>>list(){
         return ResponseEntity.ok(service.listAll());
     }
-    @PreAuthorize(SystemNodeAccess.READ)
+    @PreAuthorize(SystemNodeAccess.READ_EDIT)
     @GetMapping("page")
     public ResponseEntity<Page<SystemNodeResponse>>pageSystem(@PageableDefault(size = 20,sort = "nodeIdentifier")Pageable pageable){
         return ResponseEntity.ok(service.listPage(pageable));
     }
-    @PreAuthorize(SystemNodeAccess.READ)
+    @PreAuthorize(SystemNodeAccess.READ_EDIT)
     @GetMapping(value = "/{id}")
     public ResponseEntity<SystemNodeResponse>get(@PathVariable UUID id){
         return ResponseEntity.ok(service.getNode(id));
