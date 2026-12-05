@@ -39,7 +39,7 @@ public class StompSessionRegistry implements WebSocketHandlerDecoratorFactory {
 
 
     public void bind(String sessionId,String principal){
-        if (sessionId == null && principal ==null){
+        if (sessionId == null || principal ==null){
             return;
         }
         if (sessions.containsKey(sessionId)){
