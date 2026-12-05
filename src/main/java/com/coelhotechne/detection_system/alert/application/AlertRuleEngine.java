@@ -5,6 +5,8 @@ import com.coelhotechne.detection_system.sensor.domain.Sensor;
 import com.coelhotechne.detection_system.sensor.event.SensorPowerSupplyEvent;
 import com.coelhotechne.detection_system.sensor.event.SensorStatusEvent;
 import com.coelhotechne.detection_system.sensor.infrastructure.SensorRepository;
+import com.coelhotechne.detection_system.sentinelRegistry.event.DroneFlightEventRecorded;
+import com.coelhotechne.detection_system.serverCoupling.event.SystemNodeConnectivityEvent;
 import com.coelhotechne.detection_system.telemetry.event.TelemetryThresholdEvent;
 import com.coelhotechne.detection_system.zone.domain.Zone;
 import com.coelhotechne.detection_system.zone.domain.enums.ZoneType;
@@ -57,7 +59,16 @@ public class AlertRuleEngine {
     public  void onThreshold(TelemetryThresholdEvent event){
         writer.apply(AlertRules.forThreshold(event));
     }
-
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT,fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onDroneEvent(DroneFlightEventRecorded event){
+        writer.apply(AlertRules.forDroneEvent(event));
+    }
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT,fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onSystemNodeConnectivity(SystemNodeConnectivityEvent event){
+        writer.apply(AlertRules.forSystemNode(event));
+    }
     private static UUID zoneIdOf(Sensor sensor){
         return sensor.getZone() == null ? null: sensor.getZone().getUuid();
     }
