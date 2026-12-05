@@ -45,7 +45,7 @@ public class DroneLinkController {
         return ResponseEntity.ok(service.couple(controller,id,request.accessKey()));
     }
     @PreAuthorize(DroneAccess.CONTROLLER)
-    @PostMapping(value = "/{id}/events")
+    @PostMapping(value = "/{id}/reports")
     public ResponseEntity<DroneIngestResponse>reports(
             @AuthenticationPrincipal SystemNodePrincipal controller,
             @PathVariable UUID id,
