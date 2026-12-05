@@ -26,10 +26,7 @@ public enum DroneType {
     UNDERWATER_AUV,
 
     // Configurações especiais
-    KAMIKAZE,
-    ARMED,
-    SHOCK,
-    GAS,
+
 
 
     // Outros
