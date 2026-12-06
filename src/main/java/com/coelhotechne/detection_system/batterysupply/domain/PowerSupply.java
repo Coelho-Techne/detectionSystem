@@ -39,6 +39,8 @@ public class PowerSupply {
     @OptimisticLock(excluded = true)
     @Column(name = "power_last_reading_at")
     private Instant lastReadingAt;
+    @Column(name = "battery_voltage")
+    private Double batteryVoltage;
     @JsonCreator
     public PowerSupply(@JsonProperty("type") PowerSupplyType type,@JsonProperty("rechargeable") Boolean rechargeable){
         this.type=type;
