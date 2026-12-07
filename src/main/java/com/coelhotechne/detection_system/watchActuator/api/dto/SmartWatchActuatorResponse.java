@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
@@ -41,7 +42,6 @@ public record SmartWatchActuatorResponse(
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd/MM/yyyy HH:mm:ss")
         LocalDateTime lastCommunication,
         UUID controllerNodeId,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd/MM/yyyy HH:mm:ss")
-        LocalDateTime coupledAt
+        Instant coupledAt
 ){
 }
