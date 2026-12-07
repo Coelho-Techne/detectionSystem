@@ -24,6 +24,12 @@ public class SystemNodeAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request){
+        return !request.getRequestURI().substring(request.getContextPath().length()).startsWith(PATH_PREFIX);
+    }
+
+
+    @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
