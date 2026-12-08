@@ -9,10 +9,12 @@ import com.coelhotechne.detection_system.sensor.infrastructure.SensorRepository;
 import com.coelhotechne.detection_system.sensor.mqtt.RawSensorTopic;
 import com.coelhotechne.detection_system.sensor.mqtt.SensorTopic;
 import com.coelhotechne.detection_system.sensor.security.SensorPayloadSignature;
+import com.coelhotechne.detection_system.sensor.security.SensorReplayGuard;
+import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-
+@Log4j2
 @Component
 public class SensorEventHandler {
 
@@ -20,15 +22,29 @@ public class SensorEventHandler {
     private final SensorRepository sensorRepository;
     private final SensorEventProcessor eventProcessor;
     private final boolean requireSignature;
+    private final boolean requireFreshSignature;
+    private final SensorReplayGuard replayGuard;
 
     public SensorEventHandler(SensorEventFactory eventFactory,
                               SensorRepository sensorRepository,
                               SensorEventProcessor eventProcessor,
-                              @Value("${sensor.mqtt.require-signature:false}") boolean requireSignature){
+                              SensorReplayGuard replayGuard,
+                              @Value("${sensor.mqtt.require-signature:true}") boolean requireSignature,
+                              @Value("${sensor.mqtt.require-fresh-signature:false}") boolean requireFreshSignature){
+
         this.eventFactory = eventFactory;
         this.sensorRepository = sensorRepository;
         this.eventProcessor = eventProcessor;
         this.requireSignature = requireSignature;
+        this.requireFreshSignature = requireFreshSignature;
+        this.replayGuard = replayGuard;
+        if (!requireSignature){
+            log.warn("sensor.mqtt.require-signature=false: any MQTT client can publish as any sensor. "+
+                    "Use only during the migration of legacy sensors.");
+        }else if (!requireFreshSignature){
+            log.info("MQTT signature v1 (no timestamp) still accepted; set sensor.mqtt.require-fresh-signature=true "
+                    + "once all sensors sign with v2 to block replays.");
+        }
     }
 
     public void handle(String rawTopic, String payload) {
@@ -54,6 +70,19 @@ public class SensorEventHandler {
             if (!SensorPayloadSignature.verify(sensor.getAccessKey(),rawTopic,parsed)){
                 throw new SensorAuthenticationException(sensor.getUuid().toString(),
                         "Invalid MQTT payload signature");
+            }
+
+        if (parsed.isFresh()){
+            SensorReplayGuard.Verdict verdict = replayGuard.check(sensor.getUuid().toString(),parsed.epochSeconds(),parsed.signatureHex());
+            if (verdict!= SensorReplayGuard.Verdict.ACCEPTED){
+                throw new SensorAuthenticationException(sensor.getUuid().toString(),"MQTT payload rejected: "+switch (verdict){
+                    case STALE -> "timestamp outside the allowed window (clock skew or replay)";
+                    case REPLAYED -> "signature already used (replay)";
+                    default -> "replay protection overload";
+                });
+             }
+            } else if (requireFreshSignature){
+                throw new SensorAuthenticationException(sensor.getUuid().toString(),"MQTT signature v1 rejected (sensor.mqtt.require-fresh-signature=true): use v2 with timestamp");
             }
             return parsed.body();
         }
