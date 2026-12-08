@@ -32,7 +32,7 @@ public class Drone extends Device {
     public static final int SERIAL_MAX = 100;
 
     @Setter(AccessLevel.NONE)
-    @Column(name = "drone_name", length = NAME_MAX)
+    @Column(name = "drone_name",nullable = false, length = NAME_MAX)
     private String droneName;
 
     @Column(name = "manufacturer", length = NAME_MAX)
@@ -41,7 +41,7 @@ public class Drone extends Device {
     @Column(name = "model", length = NAME_MAX)
     private String model;
 
-    @Column(name = "serial_number", unique = true, length = 100)
+    @Column(name = "serial_number", nullable = false,unique = true, length = 100)
     private String serialNumber;
 
     @Enumerated(EnumType.STRING)
