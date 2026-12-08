@@ -34,7 +34,9 @@ public record SensorMqttProperties (
         Integer ingestionQueueCapacity,
         Duration reconnectDelay,
         Duration connectionTimeout,
-        Duration keepAlive
+        Duration keepAlive,
+        Duration transientRetryWindow,
+        String deadLetterDir
 ) {
     public static final String MEMORY_PERSISTENCE = "memory";
     public SensorMqttProperties {
@@ -49,6 +51,8 @@ public record SensorMqttProperties (
             reconnectDelay = reconnectDelay != null ? reconnectDelay : Duration.ofSeconds(5);
             connectionTimeout = connectionTimeout != null ? connectionTimeout : Duration.ofSeconds(10);
             keepAlive = keepAlive != null ? keepAlive : Duration.ofSeconds(60);
+            transientRetryWindow = transientRetryWindow != null ? transientRetryWindow : Duration.ofMinutes(10);
+            deadLetterDir = deadLetterDir != null ? deadLetterDir : "./data/mqtt-dead-letter";
             if (ingestionThreads<1){
                 throw new IllegalArgumentException("sensor.mqtt.ingestion-threads must be >=1");
             }
@@ -56,6 +60,14 @@ public record SensorMqttProperties (
                 throw new IllegalArgumentException("sensor.mqtt.ingestion-queue-capacity must be >=1");
             }
         }
+
+    public SensorMqttProperties(Boolean enabled, String brokerUrl, String clientId, String username, String password,
+                                Boolean cleanSession, String persistenceDir, Boolean uniqueClientIdSuffix,
+                                Integer ingestionThreads, Integer ingestionQueueCapacity, Duration reconnectDelay,
+                                Duration connectionTimeout, Duration keepAlive){
+        this(enabled, brokerUrl, clientId, username, password, cleanSession, persistenceDir, uniqueClientIdSuffix,
+                ingestionThreads, ingestionQueueCapacity, reconnectDelay, connectionTimeout, keepAlive, null, null);
+    }
 
         public boolean hasCredentials(){
         return username != null && ! username.isBlank();
