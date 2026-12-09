@@ -4,6 +4,7 @@ import com.coelhotechne.detection_system.cam.infrastructure.CamRepository;
 import com.coelhotechne.detection_system.device.infrastructure.DeviceAlertSubscriptionRepository;
 import com.coelhotechne.detection_system.location.infrastructure.LocationRepository;
 import com.coelhotechne.detection_system.sensor.infrastructure.SensorRepository;
+import com.coelhotechne.detection_system.watchActuator.infrastructure.SmartWatchActuatorRepository;
 import com.coelhotechne.detection_system.zone.api.dto.ZoneMapper;
 import com.coelhotechne.detection_system.zone.api.dto.ZoneRequest;
 import com.coelhotechne.detection_system.zone.api.dto.ZoneResponse;
@@ -26,13 +27,14 @@ import java.util.UUID;
 @AllArgsConstructor
 public class ZoneServiceImp implements ZoneService{
 
-    private final ZoneRepository repository;
+    private final Clock clock;
     private final ZoneMapper mapper;
-    private final SensorRepository sensorRepository;
+    private final ZoneRepository repository;
     private final CamRepository camRepository;
+    private final SensorRepository sensorRepository;
     private final LocationRepository locationRepository;
     private final DeviceAlertSubscriptionRepository subscriptionRepository;
-    private final Clock clock;
+    private final SmartWatchActuatorRepository smartWatchActuatorRepository;
 
     @Override
     public Zone requireZone(UUID zoneId) {
@@ -88,6 +90,7 @@ public class ZoneServiceImp implements ZoneService{
         return sensorRepository.countByZoneUuid(uuid)
                 + camRepository.countByZoneUuid(uuid)
                 +locationRepository.countByZoneUuid(uuid)
-                + subscriptionRepository.countByZoneUuid(uuid);
+                + subscriptionRepository.countByZoneUuid(uuid)
+                +subscriptionRepository.countByZoneUuid(uuid);
     }
 }
