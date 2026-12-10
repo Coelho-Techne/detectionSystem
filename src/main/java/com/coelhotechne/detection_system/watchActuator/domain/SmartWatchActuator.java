@@ -5,6 +5,7 @@ import com.coelhotechne.detection_system.device.domain.Device;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.SmartWatchClass;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchCapability;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchConnectivity;
+import com.coelhotechne.detection_system.zone.domain.Zone;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.DynamicUpdate;
@@ -23,7 +24,9 @@ import java.util.*;
         columnList = "controller_node_uuid"
 ),
         @Index(name = "idx_smart_watch_actuator_class",
-                columnList = "device_class")
+                columnList = "device_class"),
+        @Index(name = "idx_smart_watch_actuator_zone",
+                columnList = "zone_id")
 }
 )
 @PrimaryKeyJoinColumn(name = "uuid")
@@ -93,6 +96,21 @@ public class SmartWatchActuator extends Device {
     @Column(name = "raw_data_supported", nullable = false)
     private boolean rawDataSupported = false;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "zone_id")
+    private Zone zone;
+
+    // Usuário (app_user) que usa o relógio. Vai junto na resposta a um alerta.
+    @Column(name = "wearer_user_uuid")
+    private UUID wearerUserId;
+
+    // O que o portador pode fazer com um alerta pelo relógio.
+    @Column(name = "can_acknowledge_alerts", nullable = false)
+    private boolean canAcknowledgeAlerts = true;
+
+    @Column(name = "can_resolve_alerts", nullable = false)
+    private boolean canResolveAlerts = false;
+
     @Setter(AccessLevel.NONE)
     @Column(name = "controller_node_uuid")
     private UUID controllerNodeId;
@@ -117,9 +135,14 @@ public class SmartWatchActuator extends Device {
     public boolean isCoupledTo(UUID nodeId){
         return nodeId!=null && nodeId.equals(controllerNodeId);
     }
+
+    public boolean isCoupled(){
+        return controllerNodeId != null;
+    }
+
     public void assignSerialNumber(String serialNumber){
         if (this.serialNumber != null){
-            throw new IllegalArgumentException("serial_number cannot be changed after registration");
+            throw new IllegalStateException("serial_number cannot be changed after registration");
         }
         this.serialNumber = normalizeSerial(serialNumber);
     }
@@ -134,6 +157,19 @@ public class SmartWatchActuator extends Device {
 
     public boolean isActive(){
         return Boolean.TRUE.equals(getStatus());
+    }
+
+    public boolean has(WatchCapability capability){
+        return capabilities != null && capabilities.contains(capability);
+    }
+
+    public UUID zoneId(){
+        return zone == null ? null : zone.getUuid();
+    }
+
+    /** Nome usado como autor nas ações feitas pelo relógio (acknowledged_by, resolved_by, created_by do áudio). */
+    public String actorName(){
+        return "watch:" + (serialNumber != null ? serialNumber : String.valueOf(getUuid()));
     }
 
     public static String normalizeSerial(String serialNumber){
