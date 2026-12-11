@@ -42,6 +42,11 @@ public record SmartWatchActuatorResponse(
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd/MM/yyyy HH:mm:ss")
         LocalDateTime lastCommunication,
         UUID controllerNodeId,
-        Instant coupledAt
+        Instant coupledAt,
+        UUID zoneId,
+        String zoneName,
+        UUID wearerUserId,
+        Boolean canAcknowledgeAlerts,
+        Boolean canResolveAlerts
 ){
 }
