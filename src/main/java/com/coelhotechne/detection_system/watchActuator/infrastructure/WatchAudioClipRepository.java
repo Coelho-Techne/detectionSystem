@@ -22,6 +22,10 @@ public interface WatchAudioClipRepository extends JpaRepository<WatchAudioClip, 
 
     List<WatchAudioClip>findByWatchIdAndAlertIdAndDirection(UUID watchId,UUID alertId,WatchAudioDirection direction);
 
+
+    long countByWatchIdAndDirectionAndPlayedAtIsNullAndExpiresAtAfter(UUID watchId, WatchAudioDirection direction, Instant now);
+
+
     List<WatchAudioClip>findByWatchId(UUID watchId);
 
     @Query("select c from WatchAudioClip c where c.expiresAt < : now order by c.expiresAt")
