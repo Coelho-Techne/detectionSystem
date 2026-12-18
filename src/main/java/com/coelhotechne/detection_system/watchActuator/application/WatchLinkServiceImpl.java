@@ -2,15 +2,17 @@ package com.coelhotechne.detection_system.watchActuator.application;
 
 
 import com.coelhotechne.detection_system.alert.application.AlertService;
+import com.coelhotechne.detection_system.alert.domain.Alert;
+import com.coelhotechne.detection_system.alert.domain.enums.AlertStatus;
 import com.coelhotechne.detection_system.alert.infrastructure.AlertRepository;
 import com.coelhotechne.detection_system.watchActuator.api.dto.link.*;
 import com.coelhotechne.detection_system.watchActuator.config.WatchLinkProperties;
-import com.coelhotechne.detection_system.watchActuator.domain.SmartWatchActuator;
-import com.coelhotechne.detection_system.watchActuator.domain.WatchEvent;
-import com.coelhotechne.detection_system.watchActuator.domain.WatchLiveState;
+import com.coelhotechne.detection_system.watchActuator.domain.*;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchAlertDeliveryStatus;
+import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchAlertResponseAction;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchAudioDirection;
 import com.coelhotechne.detection_system.watchActuator.domain.enums.WatchEventType;
+import com.coelhotechne.detection_system.watchActuator.event.WatchAlertResponded;
 import com.coelhotechne.detection_system.watchActuator.event.WatchEventRecorded;
 import com.coelhotechne.detection_system.watchActuator.exceptions.SmartWatchNotFoundException;
 import com.coelhotechne.detection_system.watchActuator.exceptions.WatchLinkException;
@@ -19,6 +21,8 @@ import com.coelhotechne.detection_system.zone.domain.Zone;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +30,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
 
 @Log4j2
 @Service
@@ -84,7 +90,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
             }
             Boolean inside = insideZone(watch.getZone(),r.latitude(),r.longitude(),r.locationAccuracyM());
             if (inside != null && !inside.equals(previousInside) && !(previousInside == null && inside)){
-                record(watch,inside ? WatchEventType.GEOFENCE_ENTER : WatchEventType.GEOFENCE_EXIT,(inside ? "back inside zone":"left zone")+ watch.getZone().getName(),
+                record(watch,inside ? WatchEventType.GEOFENCE_ENTER : WatchEventType.GEOFENCE_EXIT,(inside ? "back inside zone ":"left zone ")+ watch.getZone().getName(),
                         r.recordedAt(),now,r.latitude(),r.longitude(),r.heartRateBpm());
             }
         }
@@ -139,8 +145,109 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         return new WatchIngestResponse(watchId,saved.size(),items.size() - saved.size(),now);
     }
 
+    @Transactional
+    public List<WatchInboxItem>inbox(UUID watchId, boolean pendingOnly){
+        SmartWatchActuator watchActuator = requireActive(watchId);
+        Instant now = clock.instant();
+        List<WatchAlertDelivery> deliveries = deliveryRepository.findByWatchIdAndStatusInOrderByQueuedAtDesc(watchId,
+                pendingOnly ? PENDING : OPEN, PageRequest.of(0,properties.inboxLimit()));
+        Map<UUID, Alert> alerts =  alertRepository
+                .findAllById(deliveries.stream().map(WatchAlertDelivery::getAlertId).toList())
+                .stream().collect(Collectors.toMap(Alert::getUuid, Function.identity()));
+        List<WatchInboxItem> items = new ArrayList<>();
+        for (WatchAlertDelivery d : deliveries){
+            Alert alert = alerts.get(d.getAlertId());
+            if (alert == null){
+                continue;
+            }
+            d.markDelivered(now);
+        List<UUID> audio = audioClipRepository.findByWatchIdAndAlertIdAndDirection(watchId,
+                        alert.getUuid(),
+                        WatchAudioDirection.TO_WATCH)
+                .stream().map(c->c.getUuid()).toList();
+        items.add(new WatchInboxItem(alert.getUuid()
+                ,alert.getTitle(),
+                alert.getDescription(),
+                alert.getSeverity(),
+                alert.getCategory(),
+                alert.getStatus(),
+                alert.getZone() == null ? null : alert.getZone().getUuid(),
+                alert.getZone() == null ? null : alert.getZone().getName(),
+                alert.getLastOccurredAt(),
+                d.getStatus(),
+                d.getQueuedAt(),
+                d.getResponseAction(),
+                WatchAlertProfile.of(d.getSeverity()),
+                        audio,
+                        allowedResponses(watchActuator,alert)));
+        }
+        return items;
+    }
+    @Transactional
+    public void receipt(UUID watchId, UUID alertId,WatchAlertReceiptRequest.Receipt receipt){
+        requireActive(watchId);
+        WatchAlertDelivery d = requireDelivery(watchId,alertId);
+        Instant now = clock.instant();
+        if (receipt == WatchAlertReceiptRequest.Receipt.SEEN){
+            d.markSeen(now);
+        }else {
+            d.markDelivered(now);
+        }
+    }
+
+    public WatchAlertResponseResult respond(UUID watchId, UUID alertId,WatchAlertResponseRequest request){
+        SmartWatchActuator watchActuator = requireActive(watchId);
+        WatchAlertDelivery delivery = requireDelivery(watchId,alertId);
+        WatchAlertResponseAction action = request.responseAction();
+        if (delivery.getStatus() == WatchAlertDeliveryStatus.CLOSED){
+            throw new WatchLinkException(HttpStatus.CONFLICT,"Alert alread", "Alert "+alertId+" was already resolved or cleared",watchId);
+        }
+        if (action.acknowledges() && !watchActuator.isCanAcknowledgeAlerts()){
+            throw WatchLinkException.notAllowed(watchId,"This watch is not allowed to acknowledge alerts");
+        }
+        if (action.resolves() && !watchActuator.isCanResolveAlerts()){
+            throw WatchLinkException.notAllowed(watchId,"This watch is not allowed to resolve alerts");
+        }
+        if (request.audioClipId() != null && audioClipRepository.findByIdAndWatchId(request.audioClipId(),watchId)
+                .filter(c -> c.getDirection() == WatchAudioDirection.FROM_WATCH).isEmpty()){
+            throw WatchLinkException.audioNotFound(watchId,request.audioClipId());
+        }
+        Alert alert = alertRepository.findById(alertId).orElseThrow(()-> WatchLinkException.alertNotDelivered(watchId,alertId));
+        String actor = watchActuator.actorName();
+        AlertStatus status = alert.getStatus();
+        if (action.acknowledges() && status == AlertStatus.TRIGGERED){
+            status = alertService.acknowledge(alertId,actor,null).status();
+        }else if (action.resolves() && status.isOpen()){
+            String note = action == WatchAlertResponseAction.FALSE_ALARM ? "FALSE_ALARM (via "+actor+")"+(blank(request.note())? "":": "+request.note().trim()) : request.note();
+            status = alertService.resolve(alertId,actor,note,null).status();
+        }
+
+        Instant now = clock.instant();
+        delivery.respond(action,request.note(),request.audioClipId(),now);
+        if (!status.isOpen()){
+            delivery.close(now);
+        }
+        log.info("Alert {} answered by {}: {}",alertId,actor,action);
+        eventPublisher.publishEvent(new WatchAlertResponded(watchId,
+                watchActuator.getDeviceName(),
+                watchActuator.getWearerUserId(),
+                alertId,
+                action,
+                trimToNull(request.note()),
+                request.audioClipId(),
+                now
+        ));
+        return new WatchAlertResponseResult(alertId,action,status, delivery.getStatus(),now);
+    }
+
+    //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
     private boolean heartRateOutOfBand(int bpm){
         return bpm < properties.heartRateMin() || bpm > properties.heartRateMax();
+    }
+
+    private WatchAlertDelivery requireDelivery(UUID watchId,UUID alertId){
+        return deliveryRepository.findByWatchIdAndAlertId(watchId,alertId).orElseThrow(()-> WatchLinkException.alertNotDelivered(watchId,alertId));
     }
 
     private void crossed(SmartWatchActuator watchActuator, Integer previous, Integer current,
@@ -163,6 +270,20 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         }else if (!isAbnormal && wasAbnormal){
             record(watchActuator,clear,message,at,now,request.latitude(),request.longitude(),request.heartRateBpm());
         }
+    }
+
+    private static List<WatchAlertResponseAction>allowedResponses(SmartWatchActuator watchActuator, Alert alert){
+        if (!alert.getStatus().isOpen()){
+            return List.of();
+        }
+        List<WatchAlertResponseAction>allowed = new ArrayList<>();
+        for (WatchAlertResponseAction a : WatchAlertResponseAction.values()){
+            if ((a.acknowledges() && !watchActuator.isCanAcknowledgeAlerts())||(a.resolves() && !watchActuator.isCanResolveAlerts())){
+                continue;
+            }
+            allowed.add(a);
+        }
+        return allowed;
     }
 
     private void record(SmartWatchActuator watchActuator,
@@ -199,7 +320,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
 
     Boolean insideZone(Zone zone, Double latitude,Double longitude,Double accuracy){
         if (zone == null || latitude == null || longitude == null ||
-                zone.getCenterLatitude() == null || zone.getCenterLatitude() == null || zone.getRadiusMeters() == null){
+                zone.getCenterLatitude() == null || zone.getCenterLongitude() == null || zone.getRadiusMeters() == null){
             return null;
         }
         double distance =haversineMeters(zone.getCenterLatitude().doubleValue(),zone.getCenterLongitude().doubleValue(),latitude,longitude);
