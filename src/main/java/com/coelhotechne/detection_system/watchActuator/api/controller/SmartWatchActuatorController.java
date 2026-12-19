@@ -4,6 +4,7 @@ import com.coelhotechne.detection_system.watchActuator.api.dto.SmartWatchActuato
 import com.coelhotechne.detection_system.watchActuator.api.dto.SmartWatchActuatorCreatedResponse;
 import com.coelhotechne.detection_system.watchActuator.api.dto.SmartWatchActuatorResponse;
 import com.coelhotechne.detection_system.watchActuator.api.dto.SmartWatchActuatorUpdatedRequest;
+import com.coelhotechne.detection_system.watchActuator.api.dto.link.WatchLiveStateResponse;
 import com.coelhotechne.detection_system.watchActuator.application.SmartWatchRegistryService;
 import com.coelhotechne.detection_system.watchActuator.application.WatchAudioService;
 import com.coelhotechne.detection_system.watchActuator.config.WatchLinkProperties;
@@ -62,5 +63,10 @@ public class SmartWatchActuatorController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize(SmartWatchActuatorAccess.READ)
+    @GetMapping("/{id}/live")
+    public ResponseEntity<WatchLiveStateResponse>liveState(@PathVariable UUID id){
+        return ResponseEntity.ok(service.liveState(id));
+    }
 
 }
