@@ -1,7 +1,10 @@
 package com.coelhotechne.detection_system.watchActuator.domain;
 
 import com.coelhotechne.detection_system.alert.domain.enums.Severity;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record WatchAlertProfile(
         Tone tone,
         String vibrationPattern,
