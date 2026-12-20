@@ -59,7 +59,7 @@ public class WatchLiveState {
     }
 
     public boolean apply(Snapshot s,Instant receivedAt){
-        if (lastReceivedAt!= null && s.recordedAt.isBefore(lastRecordedAt)){
+        if (lastRecordedAt != null && s.recordedAt.isBefore(lastRecordedAt)){
             return false;
         }
         this.batteryPercent = s.batteryPercent();
