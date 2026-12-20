@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface DroneStatusReportRepository extends JpaRepository<DroneStatusReport, UUID> {
+
+    @Query("select r.reportId from DroneStatusReport r where r.droneId = :droneId and r.reportId in :ids")
     List<UUID>findExistingReportsIds(@Param("droneId")UUID droneId, @Param("ids")Collection<UUID>ids);
 
     @Query("""
