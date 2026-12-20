@@ -35,12 +35,16 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                                     FilterChain chain)throws ServletException, IOException{
         if (!limiter.tryAcquireForIp(request.getRemoteAddr())){
             log.warn("Rate limit exceeded on {} from {}",request.getRequestURI(),request.getRemoteAddr());
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setHeader("Retry-After","60");
-            response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Too many requests\",\"status\":429}");
+            tooManyRequests(response);
             return;
         }
         chain.doFilter(request,response);
+    }
+
+    public static void tooManyRequests(HttpServletResponse response)throws IOException{
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setHeader("Retry-After","60");
+        response.setContentType("application/problem+json");
+        response.getWriter().write("{\"title\":\"Too many requests\",\"status\":429}");
     }
 }
