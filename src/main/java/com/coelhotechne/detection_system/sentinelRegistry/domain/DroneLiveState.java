@@ -18,7 +18,7 @@ import java.util.UUID;
 public class DroneLiveState {
 
     @Id
-    @Column(name = "drone_id")
+    @Column(name = "drone_uuid")
     private UUID droneId;
     @Column(name = "controller_node_uuid")
     private UUID controllerNodeId;
