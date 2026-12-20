@@ -29,7 +29,7 @@ public record WatchAudioResponse (
                 c.getWatchId(),
                 c.getDirection(),
                 c.getAlertId(),
-                c.getCreatedBy(),
+                c.getFormat().getContentType(),
                 c.getSizeBytes(),
                 c.getDurationMs(),
                 c.getSha256(),
