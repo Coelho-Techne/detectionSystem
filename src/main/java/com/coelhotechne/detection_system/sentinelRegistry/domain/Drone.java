@@ -45,15 +45,15 @@ public class Drone extends Device {
     private String serialNumber;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "drone_type", length = 30)
+    @Column(name = "drone_type",nullable = false, length = 30)
     private DroneType droneType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "drone_purpose", length = 30)
+    @Column(name = "drone_purpose",nullable = false, length = 30)
     private DronePurpose dronePurpose;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "control_type", length = 30)
+    @Column(name = "control_type",nullable = false, length = 30)
     private DroneControlType controlType;
 
     @Column(name = "weight_grams")
