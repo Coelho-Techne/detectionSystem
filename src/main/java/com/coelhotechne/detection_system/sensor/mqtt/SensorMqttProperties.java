@@ -1,6 +1,7 @@
 package com.coelhotechne.detection_system.sensor.mqtt;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.time.Duration;
 
@@ -39,13 +40,14 @@ public record SensorMqttProperties (
         String deadLetterDir
 ) {
     public static final String MEMORY_PERSISTENCE = "memory";
+    @ConstructorBinding
     public SensorMqttProperties {
             enabled = enabled != null ? enabled : Boolean.TRUE;
             brokerUrl = brokerUrl != null && !brokerUrl.isBlank() ? brokerUrl : "tcp://localhost:1883";
             clientId = clientId != null  && !clientId.isBlank() ? clientId : "detection-system";
             cleanSession = cleanSession != null ? cleanSession : Boolean.FALSE;
             uniqueClientIdSuffix = uniqueClientIdSuffix != null ? uniqueClientIdSuffix : Boolean.FALSE;
-            persistenceDir = persistenceDir != null ? persistenceDir : "./mqtt-persistence";
+            persistenceDir = persistenceDir != null ? persistenceDir : "./data/mqtt-persistence";
             ingestionThreads = ingestionThreads != null ? ingestionThreads : 4;
             ingestionQueueCapacity = ingestionQueueCapacity != null ? ingestionQueueCapacity : 5_000;
             reconnectDelay = reconnectDelay != null ? reconnectDelay : Duration.ofSeconds(5);
