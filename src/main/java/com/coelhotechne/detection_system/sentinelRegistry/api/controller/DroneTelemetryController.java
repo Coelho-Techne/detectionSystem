@@ -53,7 +53,7 @@ public class DroneTelemetryController {
             @RequestParam(name = "type",required = false) Set<DroneEventType>types,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-            @PageableDefault(size = 100,sort = "recordedAt",direction = Sort.Direction.DESC) Pageable pageable
+            @PageableDefault(size = 100,sort = "occurredAt",direction = Sort.Direction.DESC) Pageable pageable
     ){
         return ResponseEntity.ok(service.events(id,types,from,to,pageable));
     }
