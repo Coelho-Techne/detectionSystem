@@ -5,6 +5,7 @@ public enum WatchConnectivity {
     BLUETOOTH_LE,
     WIFI,
     GPS,
+    LTE,
     CELL_PHONE,
     NFC
 }
