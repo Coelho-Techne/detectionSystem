@@ -73,6 +73,9 @@ public class WatchAudioServiceImpl implements WatchAudioService{
     @Transactional
     public WatchAudioResponse receiveFromWatch(UUID watchId, Upload upload) {
         SmartWatchActuator watch = requireWatch(watchId);
+        if (!watch.isActive()){
+            throw WatchLinkException.inactive(watchId);
+        }
         if (!watch.has(WatchCapability.MICROPHONE)){
             throw WatchLinkException.missingCapability(watchId,WatchCapability.MICROPHONE.name());
         }
@@ -96,7 +99,7 @@ public class WatchAudioServiceImpl implements WatchAudioService{
 
     @Override
     public Content content(UUID watchId, UUID clipId) {
-        WatchAudioClip clip = watchAudioClipRepository.findByIdAndWatchId(clipId,watchId)
+        WatchAudioClip clip = watchAudioClipRepository.findByUuidAndWatchId(clipId,watchId)
                 .filter(c-> c.getExpiresAt().isAfter(clock.instant()))
                 .orElseThrow(()-> WatchLinkException.audioNotFound(watchId,clipId));
         byte[] bytes = storage.read(clipId).orElseThrow(()-> WatchLinkException.audioNotFound(watchId,clipId));
@@ -106,7 +109,7 @@ public class WatchAudioServiceImpl implements WatchAudioService{
     @Override
     @Transactional
     public WatchAudioResponse markPlayed(UUID watchId, UUID clipId) {
-        WatchAudioClip clip = watchAudioClipRepository.findByIdAndWatchId(clipId,watchId)
+        WatchAudioClip clip = watchAudioClipRepository.findByUuidAndWatchId(clipId,watchId)
                 .filter(c -> c.getDirection() == WatchAudioDirection.TO_WATCH)
                 .orElseThrow(()-> WatchLinkException.audioNotFound(watchId,clipId));
         clip.markPlayed(clock.instant());
@@ -150,7 +153,7 @@ public class WatchAudioServiceImpl implements WatchAudioService{
                     " but Content-Type says "+ declared.getContentType());
         }
         if (upload.durationMs() != null && (upload.durationMs()<=0 || upload.durationMs() > properties.audioMaxDuration().toMillis())){
-            throw WatchLinkException.audioRejected(watchId,HttpStatus.UNSUPPORTED_MEDIA_TYPE,"duration_ms must be between 1 and "+properties.audioMaxDuration().toMillis());
+            throw WatchLinkException.audioRejected(watchId,HttpStatus.BAD_REQUEST,"duration_ms must be between 1 and "+properties.audioMaxDuration().toMillis());
         }
         if (upload.alertId() != null && !alertRepository.existsById(upload.alertId())){
             throw WatchLinkException.audioRejected(watchId,HttpStatus.NOT_FOUND,"alert "+upload.alertId()+" not found");
@@ -216,7 +219,9 @@ public class WatchAudioServiceImpl implements WatchAudioService{
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    task.run();
+                    if (status == STATUS_ROLLED_BACK) {
+                        task.run();
+                    }
                 }
             });
         }
