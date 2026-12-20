@@ -105,6 +105,16 @@ public class WatchAudioServiceImpl implements WatchAudioService{
 
     @Override
     @Transactional
+    public WatchAudioResponse markPlayed(UUID watchId, UUID clipId) {
+        WatchAudioClip clip = watchAudioClipRepository.findByIdAndWatchId(clipId,watchId)
+                .filter(c -> c.getDirection() == WatchAudioDirection.TO_WATCH)
+                .orElseThrow(()-> WatchLinkException.audioNotFound(watchId,clipId));
+        clip.markPlayed(clock.instant());
+        return WatchAudioResponse.of(clip);
+    }
+
+    @Override
+    @Transactional
     public int deleteAllOf(UUID watchId) {
         List<WatchAudioClip> clips = watchAudioClipRepository.findByWatchId(watchId);
         watchAudioClipRepository.deleteAll(clips);
