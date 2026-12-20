@@ -99,7 +99,7 @@ public class WatchAlertDelivery {
         markSeen(now);
         this.responseAction = Objects.requireNonNull(action,"action is required");
         this.responseNote = note == null || note.isBlank() ? null : (note.trim().length()<=NOTE_MAX? note.trim():note.trim().substring(0,NOTE_MAX));
-        this.responseAudioId = Objects.requireNonNull(audioId,"audioId is required");
+        this.responseAudioId = audioId;
         this.respondedAt = now;
         if (status != WatchAlertDeliveryStatus.CLOSED){
             this.status = WatchAlertDeliveryStatus.RESPONDED;
