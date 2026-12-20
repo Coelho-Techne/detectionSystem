@@ -59,6 +59,7 @@ public class DroneLinkService {
         }
         Instant now = clock.instant();
         boolean already = drone.isCoupledTo(controller.nodeId());
+        drone.coupleTo(controller.nodeId(),now);
         drone.setLastCommunication(LocalDateTime.now(clock));
         Drone saved = repository.saveAndFlush(drone);
         DroneLiveState liveState = liveStateRepository.findById(droneId).orElseGet(()-> new DroneLiveState(droneId,controller.nodeId()));
@@ -195,7 +196,7 @@ public class DroneLinkService {
         }
 
         if (at.isBefore(now.minus(properties.maxBackfill()))){
-            throw DroneLinkException.outOfWindow(droneId,field,index,"timestamp is older than"+properties.maxClockSkew());
+            throw DroneLinkException.outOfWindow(droneId,field,index,"timestamp is older than "+properties.maxClockSkew());
         }
 
     }
