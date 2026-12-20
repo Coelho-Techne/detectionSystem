@@ -1,5 +1,6 @@
 package com.coelhotechne.detection_system.serverCoupling.security;
 
+import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimiter;
 import com.coelhotechne.detection_system.serverCoupling.application.SystemNodeAuthenticator;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,8 +19,14 @@ public class SystemNodeAuthenticationFilter extends OncePerRequestFilter {
     public static final String NODE_KEY_HEADER = "X-Node-Key";
 
     private final SystemNodeAuthenticator authenticator;
+    private final AuthRateLimiter rateLimiter;
 
     public SystemNodeAuthenticationFilter(SystemNodeAuthenticator authenticator){
+        this(authenticator,null);
+    }
+
+    public SystemNodeAuthenticationFilter(SystemNodeAuthenticator authenticator, AuthRateLimiter rateLimiter){
+        this.rateLimiter = rateLimiter;
         this.authenticator = authenticator;
     }
 
