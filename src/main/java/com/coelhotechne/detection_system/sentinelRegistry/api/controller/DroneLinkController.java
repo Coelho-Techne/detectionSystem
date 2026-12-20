@@ -45,6 +45,14 @@ public class DroneLinkController {
         return ResponseEntity.ok(service.couple(controller,id,request.accessKey()));
     }
     @PreAuthorize(DroneAccess.CONTROLLER)
+    @DeleteMapping("/{id}/coupling")
+    public ResponseEntity<Void>decouple(@AuthenticationPrincipal SystemNodePrincipal controller,
+                                        @PathVariable UUID id){
+        service.decouple(controller,id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize(DroneAccess.CONTROLLER)
     @PostMapping(value = "/{id}/reports")
     public ResponseEntity<DroneIngestResponse>reports(
             @AuthenticationPrincipal SystemNodePrincipal controller,
