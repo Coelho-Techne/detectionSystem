@@ -53,6 +53,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
     private final WatchAlertDeliveryRepository deliveryRepository;
 
     @Override
+    @Transactional
     public WatchHeartbeatResponse heartbeat(UUID watchId, WatchHeartbeatRequest r) {
         SmartWatchActuator watch = requireActive(watchId);
         Instant now = clock.instant();
@@ -110,7 +111,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         for (int i = 0; i< items.size(); i++){
             WatchEventItem e = items.get(i);
             checkWindow(watchId,"events",i,e.occurredAt(),now);
-            if (e.audioClipId() != null && audioClipRepository.findByIdAndWatchId(e.audioClipId(),watchId)
+            if (e.audioClipId() != null && audioClipRepository.findByUuidAndWatchId(e.audioClipId(),watchId)
                     .filter(c -> c.getDirection() == WatchAudioDirection.FROM_WATCH).isEmpty()){
                 throw WatchLinkException.outOfWindow(watchId,"events",i,"audio_clip_id is not an audio by this watch");
             }
@@ -213,7 +214,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         if (action.resolves() && !watchActuator.isCanResolveAlerts()){
             throw WatchLinkException.notAllowed(watchId,"This watch is not allowed to resolve alerts");
         }
-        if (request.audioClipId() != null && audioClipRepository.findByIdAndWatchId(request.audioClipId(),watchId)
+        if (request.audioClipId() != null && audioClipRepository.findByUuidAndWatchId(request.audioClipId(),watchId)
                 .filter(c -> c.getDirection() == WatchAudioDirection.FROM_WATCH).isEmpty()){
             throw WatchLinkException.audioNotFound(watchId,request.audioClipId());
         }
@@ -229,6 +230,10 @@ public class WatchLinkServiceImpl implements WatchLinkService {
 
         Instant now = clock.instant();
         delivery.respond(action,request.note(),request.audioClipId(),now);
+        if (action.helpOperator()){
+            record(watchActuator,WatchEventType.HELP_REQUESTED,"help requested on alert "+ alertId+(blank(request.note())?"":": "+request.note().trim())
+                    ,now,now,null,null,null);
+        }
         if (!status.isOpen()){
             delivery.close(now);
         }
