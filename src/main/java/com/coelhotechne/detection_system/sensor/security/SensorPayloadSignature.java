@@ -47,10 +47,7 @@ public final class SensorPayloadSignature {
         }
         if (payload.startsWith(V2_PREFIX)){
             Parsed v2 = parseV2(payload);
-            if (v2 == null){
-                throw new IllegalArgumentException("Invalid V2 payload format");
-            }
-            return v2;
+            return v2 != null ? v2 : new Parsed(null,payload);
         }
         if ((payload.length() > HEX_LENGTH) && (payload.charAt(HEX_LENGTH) == '.')
                 && isHex(payload,0, HEX_LENGTH)){
