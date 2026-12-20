@@ -99,6 +99,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
                 audioClipRepository.countByWatchIdAndDirectionAndPlayedAtIsNullAndExpiresAtAfter(watchId,WatchAudioDirection.TO_WATCH,now),applied);
     }
 
+    @Override
     @Transactional
     public WatchIngestResponse ingestEvents(UUID watchId, WatchEventBatchRequest batchRequest){
         SmartWatchActuator watchActuator =  requireActive(watchId);
@@ -145,6 +146,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         return new WatchIngestResponse(watchId,saved.size(),items.size() - saved.size(),now);
     }
 
+    @Override
     @Transactional
     public List<WatchInboxItem>inbox(UUID watchId, boolean pendingOnly){
         SmartWatchActuator watchActuator = requireActive(watchId);
@@ -183,6 +185,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         }
         return items;
     }
+    @Override
     @Transactional
     public void receipt(UUID watchId, UUID alertId,WatchAlertReceiptRequest.Receipt receipt){
         requireActive(watchId);
@@ -195,6 +198,8 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         }
     }
 
+    @Override
+    @Transactional
     public WatchAlertResponseResult respond(UUID watchId, UUID alertId,WatchAlertResponseRequest request){
         SmartWatchActuator watchActuator = requireActive(watchId);
         WatchAlertDelivery delivery = requireDelivery(watchId,alertId);
