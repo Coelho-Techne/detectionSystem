@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface WatchAudioClipRepository extends JpaRepository<WatchAudioClip, UUID> {
-    Optional<WatchAudioClip>findByIdAndWatchId(UUID uuid,UUID watchId);
+    Optional<WatchAudioClip> findByUuidAndWatchId(UUID uuid, UUID watchId);
     Page<WatchAudioClip> findByWatchId(UUID watchId, Pageable pageable);
 
     List<WatchAudioClip>findByWatchIdAndDirectionAndPlayedAtIsNullAndExpiresAtAfterOrderByCreatedAtAsc(
@@ -28,7 +28,7 @@ public interface WatchAudioClipRepository extends JpaRepository<WatchAudioClip, 
 
     List<WatchAudioClip>findByWatchId(UUID watchId);
 
-    @Query("select c from WatchAudioClip c where c.expiresAt < : now order by c.expiresAt")
+    @Query("select c from WatchAudioClip c where c.expiresAt < :now order by c.expiresAt")
     List<WatchAudioClip>findExpired(@Param("now")Instant now, Pageable pageable);
 
 }
