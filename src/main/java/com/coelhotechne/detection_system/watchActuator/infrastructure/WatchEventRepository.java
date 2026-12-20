@@ -20,7 +20,7 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, UUID> {
     Page<WatchEvent> findByWatchId(UUID watchId, Pageable pageable);
 
     @Modifying
-    @Query("delete from WatchEvent e where e.watchId = : watchId")
+    @Query("delete from WatchEvent e where e.watchId = :watchId")
     int deleteByWatch(@Param("watchId")UUID watchId);
 
     @Modifying
