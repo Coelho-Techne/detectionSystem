@@ -15,6 +15,7 @@ public interface WatchAudioService {
     List<WatchAudioResponse>pendingForWatch(UUID watchId);
     Page<WatchAudioResponse> list(UUID watchId, Pageable pageable);
     WatchAudioServiceImpl.Content content(UUID watchId,UUID clipId);
+    WatchAudioResponse markPlayed(UUID watchId, UUID clipId);
     int deleteAllOf(UUID watchId);
     int purgeExpired(int batchSize);
 }
