@@ -26,20 +26,20 @@ public class MqttDeadLetterStore {
         this.clock = clock;
     }
 
-    public synchronized  void store(String topic, byte[] payload, String reson){
+    public synchronized  void store(String topic, byte[] payload, String reason){
         Instant now = clock.instant();
         if (!enabled){
-            log.error("MQTT message on {} discarded ({}); dead-letter disabled",topic,reson);
+            log.error("MQTT message on {} discarded ({}); dead-letter disabled",topic,reason);
             return;
         }
-        String line = now + "\t"+sanitize(topic) + "\t" + Base64.getEncoder().encodeToString(payload)+System.lineSeparator();
+        String line = now + "\t"+sanitize(topic) + "\t"+ sanitize(reason) + "\t" + Base64.getEncoder().encodeToString(payload)+System.lineSeparator();
         Path file = directory.resolve("mqtt-dead-letter-"+now.atZone(ZoneOffset.UTC).toLocalDate()+".log");
         try {
             Files.createDirectories(directory);
             Files.writeString(file,line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            log.error("MQTT message on {} saved to {} ({})",topic,file,reson);
+            log.error("MQTT message on {} saved to {} ({})",topic,file,reason);
         }catch (IOException ex){
-            log.error("MQTT message on {} could not be saved to dead-letter ({}); payload base64={}",topic,reson,Base64.getEncoder().encodeToString(payload),ex);
+            log.error("MQTT message on {} could not be saved to dead-letter ({});",topic,reason,ex);
         }
     }
 
