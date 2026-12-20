@@ -72,6 +72,7 @@ public class DroneRegistryService implements DroneRegistry{
         Drone drone = new Drone();
         drone.assignSerialNumber(serial);
         mapper.apply(drone,request);
+        drone.setPowerSupply(powerSupply);
         String rawKey = keyGenerator.generate();
         drone.issueAccessKey(accessKeyHasher.hash(rawKey));
         drone.setLastCommunication(LocalDateTime.now(clock));
