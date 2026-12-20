@@ -91,6 +91,7 @@ public class ZoneServiceImp implements ZoneService{
                 + camRepository.countByZoneUuid(uuid)
                 +locationRepository.countByZoneUuid(uuid)
                 + subscriptionRepository.countByZoneUuid(uuid)
-                +subscriptionRepository.countByZoneUuid(uuid);
+                +subscriptionRepository.countByZoneUuid(uuid)
+                +smartWatchActuatorRepository.countByZoneUuid(uuid);
     }
 }
