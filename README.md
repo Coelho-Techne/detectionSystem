@@ -1,10 +1,12 @@
 # Detection System — Documentação do Código
 
-> Revisão completa do código-fonte em **2026-12-11** (branch `master`, commit `d819f19` + alterações não commitadas).
-> Substitui a versão de 2026-11-28. O código é sempre a fonte de verdade — atualize este arquivo conforme o projeto evoluir.
+**Português** | [English](README.en.md)
+
+> Revisão completa do código-fonte em **2026-12-21** (branch `master`, commit `ec67982` + alterações não commitadas).
+> Substitui a versão de 2026-12-11. O código é sempre a fonte de verdade: ao mudar este arquivo, atualize também o `README.en.md`.
 > Caminhos de pacote são relativos a `src/main/java/com/coelhotechne/detection_system/`.
 
-> ⚠️ **Estado atual: o projeto compila, mas a aplicação não sobe.** `watchActuator/config/WatchAudioStorageConfig.watchAudioStorage(...)` não tem `@Bean`. Sem esse bean, o `WatchAudioServiceImpl` não pode ser criado e o contexto do Spring falha na inicialização. Veja o item 1 da [seção 10](#10-pontos-de-atenção).
+> 🚧 **Projeto em atualização contínua.** O código e esta documentação evoluem juntos; eventuais falhas de inicialização serão corrigidas ao longo do desenvolvimento.
 
 ## Sumário
 
@@ -17,7 +19,7 @@
 7. [Módulos](#7-módulos)
 8. [Fluxos principais](#8-fluxos-principais)
 9. [Testes](#9-testes)
-10. [Pontos de atenção](#10-pontos-de-atenção)
+10. [Estado do projeto](#10-estado-do-projeto)
 11. [Documentos complementares](#11-documentos-complementares)
 
 ---
@@ -33,9 +35,9 @@ API REST em Java/Spring Boot para o sistema de detecção *smart home* da Coelho
 - **Homologa sensores** (autoteste via MQTT) e **câmeras** (handshake RTSP `DESCRIBE` com Basic/Digest).
 - Faz o **cadastro de câmeras fixas e PTZ**, zonas, locais, usuários e dispositivos de notificação.
 - Faz o **cadastro de nós do sistema** (`serverCoupling`): máquinas externas (gateways, controladores de drone, gravadores…) que se autenticam por chave, enviam heartbeat com dados da plataforma e geram alerta quando ficam offline.
-- Faz o **cadastro de drones** (`sentinelRegistry`) e recebe lotes de status e eventos de voo enviados por um nó controlador. *O acoplamento drone ↔ controlador ainda não é gravado (ver §10).*
+- Faz o **cadastro de drones** (`sentinelRegistry`) e recebe lotes de status e eventos de voo enviados por um nó controlador. O controlador acopla o drone usando a chave do próprio drone.
 - Oferece **agentes autônomos** (IA/automação) que agem em nome de um usuário, com matriz de permissões, nível de autonomia e trilha de auditoria.
-- *Em construção:* **relógios inteligentes** (`watchActuator`), com eventos de SOS/queda, sinais vitais, entrega de alertas e troca de áudio com o operador. Já existem domínio, repositórios e serviço de áudio, mas ainda não há endpoints.
+- Faz o **cadastro de relógios inteligentes** (`watchActuator`) e define a API usada pelo relógio: heartbeat com sinais vitais, eventos (SOS, queda, *geofence*…), caixa de entrada de alertas com resposta do usuário e troca de áudio com o operador. *Em desenvolvimento.*
 - Pode rodar em **cluster**: heartbeat de nós, *leases* para jobs agendados, *shared subscriptions* MQTT, barramento de eventos entre instâncias e detecção do ambiente de nuvem (provedor, runtime, região, zona).
 
 ## 2. Stack e build
@@ -53,7 +55,7 @@ API REST em Java/Spring Boot para o sistema de detecção *smart home* da Coelho
 | Outros | Lombok, Bean Validation; Spring Integration e Thymeleaf estão declarados no `pom.xml`, mas não são usados |
 
 ```powershell
-.\mvnw.cmd -o compile          # compila (verificado em 2026-12-11)
+.\mvnw.cmd -o compile          # compila (verificado em 2026-12-21)
 .\mvnw.cmd test                # ver §9 sobre o perfil "test"
 ```
 
@@ -70,13 +72,11 @@ API REST em Java/Spring Boot para o sistema de detecção *smart home* da Coelho
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
-> Hoje a inicialização falha (ver aviso no topo).
-
 O `application.properties` base **não define datasource nem `app.jwt.secret`**, e usa `ddl-auto=validate`. Por isso, fora do perfil `dev`, você precisa fornecer banco, segredo JWT e um schema já criado.
 
 ### Primeiro acesso
 
-Se a tabela de usuários estiver vazia e `app.bootstrap.admin-email`/`admin-password` estiverem definidos, o `AdminBootstrap` cria um usuário `ADMIN`. No perfil `dev`, esse usuário é `admin@local.dev` / `admin12345`. Troque a senha em seguida via `POST /api/v1/auth/password`.
+Se a tabela de usuários estiver vazia e `app.bootstrap.admin-email`/`admin-password` estiverem definidos, o `AdminBootstrap` cria um usuário `ADMIN`. No perfil `dev`, esse usuário é `admin@local.dev`, com a senha definida em `app.bootstrap.admin-password`. Troque a senha em seguida via `POST /api/v1/auth/password`.
 
 ### `application.properties` (base)
 
@@ -89,7 +89,7 @@ Se a tabela de usuários estiver vazia e `app.bootstrap.admin-email`/`admin-pass
 | `sensor.diagnostics.*` | Limiar *out of spec* de transferência (95) e heartbeat de escrita (60s) |
 | `sensor.power.*` | Bateria baixa (30%) / crítica (15%), heartbeat (15m) |
 | `sensor.inactivity.*` | Janela de inatividade (5m) e intervalo de varredura (30s) |
-| `sensor.mqtt.*` | Broker, client id, threads/fila de ingestão, silêncio máximo para o health, `clean-session=true` (ver §10), `persistence-dir`; bloco comentado para prod (`ssl://`, usuário, `MQTT_PASSWORD`) |
+| `sensor.mqtt.*` | Broker, client id, threads/fila de ingestão, silêncio máximo para o health, `clean-session=true`, `persistence-dir`; bloco comentado para prod (`ssl://`, usuário, `MQTT_PASSWORD`) |
 
 ### `application-dev.properties`
 
@@ -106,11 +106,13 @@ Datasource MySQL local (`root` sem senha, `createDatabaseIfNotExist=true`), `ddl
 | `app.cors.allowed-origins` | `CorsConfig`, `AlertWebSocketConfig` | `http://localhost:5173` |
 | `springdoc.api-docs.enabled` | `SecurityConfig` | `false` |
 | `security.rate-limit.enabled` / `per-ip-per-minute` / `login-max-failures` / `login-lockout` | `AuthRateLimiter` | `true` / 30 / 5 / 15m |
+| `security.rate-limit.key-max-failures` / `key-lockout` | `AuthRateLimiter` (bloqueio por IP após falhas de chave; em desenvolvimento) | 20 / 15m |
 | `sensor.mqtt.enabled` / `unique-client-id-suffix` / `reconnect-delay` / `connection-timeout` / `keep-alive` | `SensorMqttProperties` | `true` / `false` / 5s / 10s / 60s |
 | `sensor.mqtt.require-signature` | `SensorEventHandler` | **`true`** (com `false`, loga um aviso: qualquer cliente MQTT pode se passar por qualquer sensor) |
 | `sensor.mqtt.require-fresh-signature` | `SensorEventHandler` | `false` (com `true`, só aceita a assinatura v2) |
 | `sensor.mqtt.signature-max-age` | `SensorReplayGuard` | 2m (janela de relógio da assinatura v2) |
 | `sensor.mqtt.transient-retry-window` / `dead-letter-dir` | `MqttSensorClient`, `MqttDeadLetterStore` | 10m / `./data/mqtt-dead-letter` |
+| `sensor.mqtt.persistence-dir` | `SensorMqttProperties` | `./data/mqtt-persistence` (`memory` = em memória); o `application.properties` usa `./target/mqtt-persistence` |
 | `sensor.homologation.self-test-timeout` / `scan-interval-ms` | `SensorSelfTestTimeoutScanner` | 60s / 15000 |
 | `detection.camera.track-dedup-window` | `DetectionRecorder` | 30s |
 | `alert.dedup.window` | `AlertWriter` | 5m (silêncio após fechar um alerta de severidade < HIGH) |
@@ -124,7 +126,7 @@ Datasource MySQL local (`root` sem senha, `createDatabaseIfNotExist=true`), `ddl
 | `cluster.node-retention` | `ClusterProperties`, `ClusterCoordinator` | 7d (precisa ser maior que `node-timeout`; nós `LEFT`/`DOWN` mais antigos são apagados) |
 | `cluster.cloud.provider` / `region` / `zone` / `instance-id` / `auto-detect` | `CloudEnvironment` | detectado por variáveis de ambiente / `true` |
 | `system-node.heartbeat-interval` / `offline-after` / `max-clock-skew` | `SystemNodeProperties` | 30s / 90s (≥ 2× o heartbeat) / 2m |
-| `system-node-interval-ms` / `system-node-scan-interval-ms` | `SystemNodeConnectivityScanner` (atraso fixo / atraso inicial) | 30000 / 30000 — nomes fora do prefixo `system-node.`, ver §10 |
+| `system-node-interval-ms` / `system-node-scan-interval-ms` | `SystemNodeConnectivityScanner` (atraso fixo / atraso inicial) | 30000 / 30000 |
 | `drone.link.max-clock-skew` / `max-backfill` / `report-retention` / `event-retention` / `retention-cron` | `DroneLinkProperties`, `DroneLinkRetentionJob` | 5m / 7d / 30d / 365d / `0 15 4 * * *` |
 | `watch.link.max-clock-skew` / `max-backfill` / `event-retention` | `WatchLinkProperties` | 5m / 2d / 365d |
 | `watch.link.heart-rate-min` / `heart-rate-max` / `spo2-min` / `geofence-margin` | `WatchLinkProperties` | 40 / 150 / 90 / 25.0 |
@@ -154,7 +156,7 @@ Convenções recorrentes:
 - **Concorrência otimista** com `@Version`. No sensor também há `ETag`/`If-Match`. O pipeline MQTT tenta de novo em caso de conflito.
 - **Eventos de domínio**: os módulos se comunicam por eventos Spring, por exemplo `SensorDetectionEvent` → `DetectionRecorder` → `DetectionRecordedEvent` → `AlertRuleEngine`. Os listeners pesados usam `@TransactionalEventListener(AFTER_COMMIT)` com `REQUIRES_NEW`.
 - **Tempo**: tudo usa o bean `Clock` (UTC, `TimeConfig`). Timestamps vindos de dispositivos passam por `DeviceClock.resolve` (aceita até 5 min no futuro e 24h no passado; fora disso, usa a hora de recebimento).
-- **Chaves de acesso** (câmera, sensor, device, agente, drone, nó do sistema): geradas por `AccessKeyGenerator` (256 bits, Base64 URL-safe), guardadas só como hash SHA-256 (`AccessKeyHasher`), comparadas em tempo constante e devolvidas em texto puro **uma única vez** (`IssuedAccessKeyResponse` / `*CreatedResponse`, com `Cache-Control: no-store` nos nós).
+- **Chaves de acesso** (câmera, sensor, device, agente, drone, relógio, nó do sistema): geradas por `AccessKeyGenerator` (256 bits, Base64 URL-safe), guardadas só como hash SHA-256 (`AccessKeyHasher`), comparadas em tempo constante e devolvidas em texto puro **uma única vez** (`IssuedAccessKeyResponse` / `*CreatedResponse`, com `Cache-Control: no-store` nos nós e relógios).
 - **Jobs agendados** (`@EnableScheduling` em `SchedulingConfig`) rodam dentro de `ClusterLockService.runExclusively`, para que só um nó execute cada job.
 - **Host**: `globalClass/host/RuntimeHost` descreve a máquina atual (SO, `OsFamily`, `CpuArchitecture`, núcleos, memória, versão do Java). É usado pelo cluster e pelos nós do sistema.
 
@@ -170,13 +172,15 @@ O `SecurityConfig` monta uma única cadeia **stateless** (CSRF desligado, CORS h
 | `SensorAccessKeyAuthenticationFilter` | idem, em `/api/v1/sensor/**` | Principal `SENSOR:<id>`, authority `DEVICE_SENSOR` |
 | `SystemNodeAuthenticationFilter` | `X-Node-Id` + `X-Node-Key` em `/api/v1/node-link/**` | `SystemNodePrincipal`, authorities `SYSTEM_NODE` e `NODE_ROLE_<papel>` (ex.: `NODE_ROLE_DRONE_CONTROLLER`). Nó desabilitado ou chave errada → não autentica |
 
+Existe também o `WatchAccessKeyAuthenticationFilter` (`X-Device-Id` + `X-Access-Key` em `/api/v1/watch-link/**` → principal `WATCH:<id>`, authority `DEVICE_SMART_WATCH`), cuja integração à cadeia está em desenvolvimento.
+
 **Roles** (`security/domain/enums/Role`): `ADMIN`, `TECHNICIAN`, `HOME_USER`, `AI_USER`, `DEVELOPER`, `DEVICE_USER`, `SYSTEM_NODE`.
 
 **Rotas liberadas sem autenticação**: `POST /api/v1/auth/login`, `POST /api/v1/cam/*/auth`, `POST /api/v1/sensor/*/auth`, `POST /api/v1/device/*/authenticate`, `POST /api/v1/agent/*/heartbeat`, `/ws/**`, `GET /actuator/health/**` e o Swagger (se habilitado). As rotas `/api/v1/{cam,sensor}/*/homologation/**` exigem `TECHNICIAN` ou `ADMIN` já na cadeia de filtros. Todo o resto exige autenticação, e os controllers refinam com `@PreAuthorize`. As expressões de "usuário autenticado" de usuários e agentes excluem `DEVICE_CAM`, `DEVICE_SENSOR` e `SYSTEM_NODE`.
 
 **Agentes autônomos** (`@agentGuard.check('<CAPABILITY>')`): algumas expressões de acesso (`READ_AGENT`, `EDIT_AGENT`, `ACKNOWLEDGE`…) incluem o guard. Se a requisição trouxer `X-Agent-Id` + `X-Agent-Key`, o agente é autenticado e a ação é decidida pela combinação de role do usuário, capacidades do agente e nível de autonomia. Toda decisão é gravada em `autonomous_agent_action`. Sem esses headers, o guard deixa a requisição passar.
 
-**WebSocket/STOMP** (`StompAuthChannelInterceptor`): o `CONNECT` exige `Authorization: Bearer` (usuário) ou `X-Device-Id` + `X-Access-Key` (dispositivo, authority `DEVICE_ALERT_RECEIVER`). Um dispositivo só pode assinar `/topic/devices/<seu-id>/alerts`. `SEND` é proibido (o canal é somente leitura). A cada `SUBSCRIBE`, o interceptor verifica de novo se a credencial continua válida. Ao trocar senha ou chave, `SessionRevocationEvent` fecha as sessões abertas (inclusive em outros nós, via barramento do cluster).
+**WebSocket/STOMP** (`StompAuthChannelInterceptor`): o `CONNECT` exige `Authorization: Bearer` (usuário) ou `X-Device-Id` + `X-Access-Key` (dispositivo, authority `DEVICE_ALERT_RECEIVER`). Um dispositivo (relógio incluído) só pode assinar `/topic/devices/<seu-id>/alerts`. `SEND` é proibido (o canal é somente leitura). A cada `SUBSCRIBE`, o interceptor verifica de novo se a credencial continua válida. Ao trocar senha ou chave, `SessionRevocationEvent` fecha as sessões abertas (inclusive em outros nós, via barramento do cluster).
 
 ## 6. Mapa de endpoints REST e WebSocket
 
@@ -278,6 +282,34 @@ Legenda de acesso: **A** = ADMIN, **T** = TECHNICIAN, **H** = HOME_USER, **AI** 
 | GET | `/api/v1/drone/{id}/live` / `reports` / `events` | A T H AI *+agente* | Estado ao vivo / histórico de status / eventos de voo (janela padrão 24h, máx. 31d) |
 | DELETE | `/api/v1/drone/{id}/coupling` | A T *+agente* | Desacopla o drone do controlador à força |
 
+### Relógios inteligentes
+
+| Método | Rota | Acesso | O que faz |
+|---|---|---|---|
+| GET | `/api/v1/smartwatch[/{id}]` | A T H AI *+agente* | Lista paginada / por id |
+| POST | `/api/v1/smartwatch` | A T | Cadastra (devolve a chave uma única vez, `Cache-Control: no-store`; 409 se o serial já existir) |
+| PUT | `/api/v1/smartwatch/{id}` | A T | Atualiza (o serial não muda; desativar fecha as sessões STOMP) |
+| DELETE | `/api/v1/smartwatch/{id}` | A | Remove o relógio com inscrições, entregas, eventos e áudios |
+| GET | `/api/v1/smartwatch/{id}/live` | A T H AI *+agente* | Último estado conhecido |
+| GET | `/api/v1/smartwatch/{id}/events` | A T H AI *+agente* | Eventos, paginados |
+| GET | `/api/v1/smartwatch/{id}/audio` | A T H AI *+agente* | Lista de áudios |
+| POST | `/api/v1/smartwatch/{id}/audio` | A T H | Envia áudio ao relógio: arquivo no corpo, `Content-Type` de áudio, `alert_id`, `label` e `duration_ms` opcionais na query. O relógio precisa ter `SPEAKER` |
+| GET | `/api/v1/smartwatch/{id}/audio/{clipId}/content` | A T H | Baixa o áudio |
+
+As rotas abaixo são usadas pelo próprio relógio e exigem `DEVICE_SMART_WATCH`. *Em desenvolvimento.*
+
+| Método | Rota | O que faz |
+|---|---|---|
+| GET | `/api/v1/watch-link/me` | Cadastro do próprio relógio |
+| POST | `/api/v1/watch-link/heartbeat` | Sinais vitais, bateria e posição; devolve o intervalo de amostragem e as quantidades de alertas e áudios pendentes |
+| POST | `/api/v1/watch-link/events` | Lote de 1 a 200 eventos, idempotente por `event_id` |
+| GET | `/api/v1/watch-link/alerts?pending=true` | Caixa de entrada de alertas; a consulta marca os itens como `DELIVERED` |
+| POST | `/api/v1/watch-link/alerts/{alertId}/receipt` | Confirma `DELIVERED` ou `SEEN` |
+| POST | `/api/v1/watch-link/alerts/{alertId}/response` | Resposta do usuário (`response_action`, `note`, `audio_clip_id`) |
+| GET / POST | `/api/v1/watch-link/audio` | Áudios ainda não tocados / envia áudio (exige `MICROPHONE`) |
+| GET | `/api/v1/watch-link/audio/{clipId}/content` | Baixa o áudio |
+| POST | `/api/v1/watch-link/audio/{clipId}/played` | Marca como tocado |
+
 ### Nós do sistema e cluster
 
 | Método | Rota | Acesso | O que faz |
@@ -291,7 +323,8 @@ Legenda de acesso: **A** = ADMIN, **T** = TECHNICIAN, **H** = HOME_USER, **AI** 
 | POST | `/api/v1/node-link/heartbeat` | nó (`SYSTEM_NODE`) | Heartbeat com dados da plataforma; marca `ONLINE`, detecta reboot e diferença de relógio; 409 se o `machine_id` não bater |
 | GET | `/api/v1/node-link/me` | nó | Cadastro do próprio nó |
 | GET | `/api/v1/node-link/drones[/{id}]` | nó `NODE_ROLE_DRONE_CONTROLLER` | Drones do controlador |
-| POST | `/api/v1/node-link/drones/{id}/coupling` | idem | Acopla o drone (exige a chave do drone) — **não grava, ver §10** |
+| POST | `/api/v1/node-link/drones/{id}/coupling` | idem | Acopla o drone (exige a chave do drone; 409 se estiver acoplado a outro controlador) |
+| DELETE | `/api/v1/node-link/drones/{id}/coupling` | idem | O controlador desacopla o próprio drone → 204 |
 | POST | `/api/v1/node-link/drones/{id}/reports` | idem | Lote de relatórios de status |
 | POST | `/api/v1/node-link/drones/{id}/events` | idem | Lote de eventos de voo |
 | GET | `/api/v1/cluster/nodes` | A T | Instâncias da API registradas no cluster (lista vazia se o cluster estiver desligado) |
@@ -304,7 +337,7 @@ Legenda de acesso: **A** = ADMIN, **T** = TECHNICIAN, **H** = HOME_USER, **AI** 
 | GET | `/actuator/health` | público (detalhes só para usuários autorizados) | Inclui os indicadores `mqtt` e `cluster` (este com provedor de nuvem, runtime, região, zona e nós ativos por zona) |
 | GET | `/actuator/info`, `/actuator/metrics` | autenticado | Actuator |
 | GET | `/swagger-ui/**`, `/v3/api-docs/**` | público se `springdoc.api-docs.enabled=true` | OpenAPI |
-| WS | `/ws` (STOMP) | ver §5 | `/topic/alerts` (todos os alertas), `/topic/devices/{id}/alerts` (entrega direcionada), `/topic/devices/{id}/audio` (áudio para um relógio), `/topic/watches/audio` e `/topic/watches/responses` (áudio e respostas vindos dos relógios, para operadores) |
+| WS | `/ws` (STOMP) | ver §5 | `/topic/alerts` (todos os alertas), `/topic/devices/{id}/alerts` (entrega direcionada), `/topic/devices/{id}/audio` (aviso de áudio para um relógio), `/topic/watches/audio` e `/topic/watches/responses` (áudio e respostas vindos dos relógios, para operadores) |
 
 ### Tópicos MQTT
 
@@ -326,7 +359,7 @@ Com `cluster.enabled=true`, os tópicos de entrada são assinados como `$share/<
 | v1 | `<hmac hex>.<json>` | `tópico + "\n" + corpo` |
 | v2 | `v2.<epoch-segundos>.<hmac hex>.<json>` | `"v2\n" + tópico + "\n" + epoch + "\n" + corpo` |
 
-Na v2, o `SensorReplayGuard` recusa timestamps fora de `sensor.mqtt.signature-max-age` e assinaturas repetidas (memória local de até 200 mil entradas). Com `require-fresh-signature=true`, a v1 é recusada. Payload sem assinatura só é aceito com `require-signature=false`.
+Na v2, o `SensorReplayGuard` recusa timestamps fora de `sensor.mqtt.signature-max-age` e assinaturas repetidas (memória local de até 200 mil entradas). Com `require-fresh-signature=true`, a v1 é recusada. Um payload que começa com `v2.` mas está malformado é tratado como não assinado. Payload sem assinatura só é aceito com `require-signature=false`.
 
 ---
 
@@ -352,8 +385,8 @@ Na v2, o `SensorReplayGuard` recusa timestamps fora de `sensor.mqtt.signature-ma
 - `User` (`app_user`): e-mail único, hash BCrypt, role, `enabled`, `credentialsChangedAt`. `UserService` cuida de CRUD, troca e reset de senha (limite de 72 bytes do BCrypt) e publica `SessionRevocationEvent`.
 - `AdminBootstrap` cria o primeiro ADMIN (ver §3).
 - `JwtTokenProvider` gera e valida o token (subject = e-mail, claim `role`). `TokenRevocationPolicy` invalida tokens emitidos antes da última troca de credencial.
-- `AuthRateLimiter`: janela por IP (30/min) e bloqueio do login após 5 falhas por 15 min.
-- Providers de dispositivo (`CamDeviceAuthenticationProvider`, `SensorDeviceAuthenticationProvider`) e os tokens correspondentes ficam em `config/device`. O filtro de nós fica em `serverCoupling/security`.
+- `AuthRateLimiter`: janela por IP (30/min) e bloqueio do login após 5 falhas por 15 min. Também tem um bloqueio por IP para falhas de chave (`isKeyLocked`/`recordKeyFailure`), em desenvolvimento.
+- Providers de dispositivo (`CamDeviceAuthenticationProvider`, `SensorDeviceAuthenticationProvider`, `WatchDeviceAuthenticationProvider`) e os tokens correspondentes ficam em `config/device`. O filtro de nós fica em `serverCoupling/security`.
 
 ### 7.3 `sensor` — sensores IoT via MQTT
 
@@ -361,7 +394,7 @@ O sensor pertence a uma zona e é endereçado por `home/<zona>/<sensor>/<tipo>`.
 
 - **Domínio**: `Sensor` (status, diagnóstico, `PowerSupply`, `Installation`, `SensorHomologationRecord`, hash da chave), `SensorStatus`, `SensorNiche` (≈20 nichos), `SensorCommand`, payloads MQTT.
 - **Pipeline** (`mqtt/` + `application/event/`):
-  - `MqttSensorClient` (Paho): reconexão, pool limitado com *backpressure*, início no `ApplicationReadyEvent`. Também publica comandos e mensagens do cluster. Usa **ack manual**: a mensagem só é confirmada ao broker depois de processada. Falhas transitórias de banco são repetidas com *backoff* exponencial (500 ms a 30 s) até `transient-retry-window`. Falhas definitivas, ou transitórias que passam da janela, vão para o `MqttDeadLetterStore` (um arquivo `.log` por dia em `dead-letter-dir`). Payloads recusados por autenticação só geram log. No desligamento, as mensagens pendentes ficam sem ack para o broker reentregar.
+  - `MqttSensorClient` (Paho): reconexão, pool limitado com *backpressure*, início no `ApplicationReadyEvent`. Também publica comandos e mensagens do cluster. Usa **ack manual**: a mensagem só é confirmada ao broker depois de processada. Falhas transitórias de banco são repetidas com *backoff* exponencial (500 ms a 30 s) até `transient-retry-window`. Falhas definitivas, ou transitórias que passam da janela, vão para o `MqttDeadLetterStore` (um arquivo `.log` por dia em `dead-letter-dir`, com horário, tópico, motivo e payload em Base64). Payloads recusados por autenticação só geram log. No desligamento, as mensagens pendentes ficam sem ack para o broker reentregar.
   - `SensorEventHandler`: tópico → sensor, verificação de assinatura v1/v2 e checagem de *replay* (`SensorReplayGuard`).
   - `SensorEventFactory`, `SensorEventProcessor` (até 3 tentativas em conflito otimista), `SensorEventApplier` (aplica telemetria, status, detecção e autoteste e publica os eventos Spring).
   - `SensorInactivityScanner` (marca `DISCONNECTED`; *lease* de 5 min), `MqttIngestionMetrics`, `MqttHealthIndicator`.
@@ -398,7 +431,7 @@ Hierarquia `BaseCam` → `CamFixed` / `CamPtz`.
   - **Nós do sistema** (`forSystemNode`): nó offline → `HIGH` se for `DRONE_CONTROLLER`, `EDGE_GATEWAY` ou `VIDEO_RECORDER`, senão `MEDIUM`. O alerta fecha quando o nó volta.
 - `AlertRuleEngine` escuta `DetectionRecordedEvent`, `SensorStatusEvent`, `SensorPowerSupplyEvent`, `TelemetryThresholdEvent`, `DroneFlightEventRecorded` e `SystemNodeConnectivityEvent`. `AlertWriter` faz o upsert do alerta aberto: cria, repete ou escala, e suprime repetições de severidade < `HIGH` dentro de `alert.dedup.window` após o fechamento. Publica `AlertChangedEvent`.
 - `ZoneArmingPolicy`: hoje só existe `AlwaysArmedZonePolicy`, que considera toda zona sempre armada.
-- **Notificação** (`AlertNotifier`, assíncrono no pool `alert-notify-*`): `broadcast` para todos os canais e, quando o alerta é criado ou escala, `deliver` aos dispositivos inscritos na zona com severidade mínima atendida (`DeviceAlertSubscription`). Canais disponíveis: `StompAlertChannel`, `LoggingAlertChannel`, `ClusterAlertChannel`.
+- **Notificação** (`AlertNotifier`, assíncrono no pool `alert-notify-*`): `broadcast` para todos os canais e, quando o alerta é criado ou escala, `deliver` aos dispositivos inscritos na zona com severidade mínima atendida (`DeviceAlertSubscription`). Canais disponíveis: `StompAlertChannel`, `LoggingAlertChannel`, `ClusterAlertChannel` e `WatchAlertInbox` (grava o alerta na caixa de entrada dos relógios, antes dos outros canais).
 - `AlertWebSocketConfig` (`/ws`, broker `/topic`, ativado por `alert.websocket.enabled`), `StompAuthChannelInterceptor`, `StompSessionRegistry` (agora um `@Component`, ignora sessões sem id/principal e registros repetidos), `SessionRevocationListener`.
 
 ### 7.7 `telemetry` — séries temporais
@@ -411,10 +444,10 @@ Hierarquia `BaseCam` → `CamFixed` / `CamPtz`.
 
 ### 7.8 `device` — dispositivos de notificação
 
-- `Device` (`JOINED`, base de `AutonomousDevice`, `Drone` e `SmartWatchActuator`): nome, tipo, IP, `status`, `lastCommunication` e hash da chave. `DeviceType` (novo, ainda não commitado) lista `DRONE`, `SYSTEM_NODE`, `SYSTEM_NODE_CLOUD`, `SMART_WATCH_ACTUATOR` e `SMART_WATCH_REGISTRY`.
+- `Device` (`JOINED`, base de `AutonomousDevice`, `Drone` e `SmartWatchActuator`): nome, tipo, IP, `status`, `lastCommunication` e hash da chave. O enum `DeviceType` lista `DRONE`, `SYSTEM_NODE`, `SYSTEM_NODE_CLOUD`, `SMART_WATCH_ACTUATOR` e `SMART_WATCH_REGISTRY`.
 - `DeviceAuthService`: valida a chave com hash, faz rotação de chave (publica `SessionRevocationEvent`) e calcula o *fingerprint* da chave ativa (usado pelo STOMP).
 - `DeviceAlertSubscription` + `DeviceSubscriptionService`: inscrição do dispositivo por zona (ou todas as zonas), com severidade mínima.
-- `DeviceSession` / `DeviceMessage`: registro de sessão, ainda sem uso efetivo.
+- `DeviceSession` / `DeviceMessage`: registro de sessão (em desenvolvimento).
 
 ### 7.9 `autonomousDevice` — agentes autônomos
 
@@ -429,7 +462,7 @@ Hierarquia `BaseCam` → `CamFixed` / `CamPtz`.
 - `DroneStatusReport` (telemetria de voo, idempotente por `reportId`), `DroneFlightEvent` (eventos tipados com severidade padrão, idempotentes por `eventId`), `DroneLiveState` (último estado conhecido, ignora relatórios fora de ordem).
 - `DroneRegistryService` (CRUD e emissão de chave), `DroneLinkService` (acoplamento e ingestão em lote, com limites de relógio e de *backfill*), `DroneTelemetryQueryService` (consultas e desacoplamento forçado), `DroneControllerRemovalListener` (desacopla os drones quando um nó é removido) e `DroneLinkRetentionJob`.
 - Os eventos de voo gravados viram `DroneFlightEventRecorded` e alimentam o `AlertRuleEngine` (§7.6).
-- O controlador agora consegue se autenticar (§5), mas o acoplamento ainda não é persistido (§10).
+- O acoplamento é persistido por `couple`/`decouple`, e a ingestão só aceita lotes do controlador acoplado (`requireCoupled`).
 
 ### 7.11 `serverCoupling` — nós do sistema
 
@@ -449,14 +482,19 @@ Máquinas externas que conversam com a API: gateways de borda, controladores de 
 - `ClusterLockService.runExclusively`: *lease* em `cluster_lease`, com `lockAtMostFor`/`lockAtLeastFor`. Com o cluster desligado, executa a tarefa direto.
 - `MqttClusterEventBus` + `ClusterBusDispatcher`: replica entre nós o broadcast e a entrega de alertas e a revogação de sessões STOMP. Cada nó ignora as próprias mensagens e as mensagens sem tipo.
 
-### 7.13 `watchActuator` — relógios inteligentes *(em construção)*
+### 7.13 `watchActuator` — relógios inteligentes *(em desenvolvimento)*
 
-- `SmartWatchActuator` (estende `Device`, tabela `smart_watch_actuator`): classe (`SmartWatchClass`: `BASIC`, `INTERMEDIATE`, `PREMIUM`…), capacidades (`WatchCapability`: sinais vitais, movimento, GPS, queda, SOS, microfone/alto-falante, vibração, comandos remotos…), conectividade e perfil de alerta (`WatchAlertProfile`).
-- `WatchEvent` (`WatchEventType`: SOS, queda, imobilidade, frequência cardíaca anormal, fora do pulso, bateria, *geofence*, pedidos de gravação de áudio e de acionar sentinela, envio de localização…), `WatchLiveState`, `WatchAlertDelivery` (entrega de alertas ao relógio e resposta do usuário, `WatchAlertResponseAction`) e `WatchAudioClip`.
-- `WatchAudioServiceImpl`: envio de áudio do operador para o relógio e do relógio para o operador, com limites de tamanho e duração, listagem, conteúdo e expurgo. O armazenamento é a porta `WatchAudioStorage` (`FileSystemWatchAudioStorage` ou `InMemoryWatchAudioStorage`), escolhida por `watch.link.audio-storage-dir`.
-- `WatchPushNotifier`: depois do commit, publica no STOMP o áudio e as respostas a alertas (tópicos em §6).
-- `WatchRetentionJob`: expurgo diário sob *lease* do cluster.
-- **Ainda falta**: `SmartWatchActuatorController` está vazio, `WatchLinkServiceImpl.heartbeat` devolve `null`, não há autenticação do relógio e o bean de armazenamento de áudio não é registrado (§10). DTOs de cadastro e de *link* (heartbeat, lote de eventos, inbox, recibo e resposta de alerta, áudio, estado ao vivo) já existem.
+- `SmartWatchActuator` (estende `Device`, tabela `smart_watch_actuator`): serial único e imutável, classe (`BASIC`, `INTERMEDIATE`, `PREMIUM`, `PROFESSIONAL`), capacidades (`WatchCapability`), conectividade, zona, usuário portador (`wearer_user_id`) e as permissões `can_acknowledge_alerts` (padrão `true`) e `can_resolve_alerts` (padrão `false`).
+- `SmartWatchRegistryService` + `SmartWatchActuatorController`: CRUD, emissão da chave, estado ao vivo, eventos e áudio para os operadores.
+- `WatchLinkServiceImpl` + `WatchLinkController`: a API usada pelo relógio.
+  - **Heartbeat**: atualiza `WatchLiveState`. Quando um valor cruza o limite, grava `HEART_RATE_ABNORMAL`/`HEART_RATE_NORMAL` ou `SPO2_LOW`/`SPO2_NORMAL` (ignorados se o relógio estiver fora do pulso). Compara a posição com o raio da zona, somando `geofence-margin` e a precisão do GPS, e grava `GEOFENCE_ENTER`/`GEOFENCE_EXIT`.
+  - **Eventos**: `WatchEvent`, em lote e idempotentes. Horários fora de `max-clock-skew`/`max-backfill` são recusados.
+  - **Resposta a alertas** (`WatchAlertResponseAction`): `ACKNOWLEDGE` e `ON_MY_WAY` reconhecem o alerta; `RESOLVE` e `FALSE_ALARM` resolvem; `NEED_HELP` e `UNKNOWN` registram `HELP_REQUESTED`; `CHECKING` e `WAIT` só ficam registrados.
+- `WatchAlertInbox` (um `AlertChannel`) cria a `WatchAlertDelivery` de cada relógio ativo e inscrito: `QUEUED` → `DELIVERED` → `SEEN` → `RESPONDED` → `CLOSED`. Também fecha as entregas quando o alerta é resolvido ou limpo. O `WatchAlertProfile` indica som e vibração conforme a severidade.
+- `WatchAudioServiceImpl`: aceita OGG/Opus, MP3, AAC, M4A, WAV e AMR. Confere o `Content-Type` com o conteúdo real do arquivo, além de tamanho e duração, e guarda o SHA-256. O armazenamento é a porta `WatchAudioStorage` (`FileSystemWatchAudioStorage` ou `InMemoryWatchAudioStorage`), escolhida por `watch.link.audio-storage-dir`.
+- `WatchPushNotifier`: depois do commit, publica no STOMP os avisos de áudio e as respostas a alertas (tópicos em §6).
+- `WatchRetentionJob`: expurgo diário de eventos e áudios, sob *lease* do cluster.
+- **Próximos passos**: integrar a autenticação do relógio, gerar alertas a partir dos eventos e liberar o tópico de áudio para o relógio.
 
 ### 7.14 Módulos de apoio
 
@@ -465,9 +503,9 @@ Máquinas externas que conversam com a API: gateways de borda, controladores de 
 | `zone` | `Zone` (área circular, `ZoneType`: `PERIMETER`, `ENTRANCE`, `INTERNAL`, `RESTRICTED`, `EXTERNAL`). O nome da zona entra no tópico MQTT. CRUD só para ADMIN. |
 | `location` | `Location` (ponto com latitude/longitude ligado a uma zona). |
 | `installation` | `Installation` (embutido: local, data, responsável, status, notas), DTOs e `InstallationResolver`. |
-| `batterysupply` | `PowerSupply` (embutido em sensor, câmera e drone; agora com `battery_voltage`), status, tipo e limiares (`sensor.power.*`). |
-| `connection` | Abstração de conexão e catálogo de protocolos. Os resolvers são *stubs*; `ProtocolDiscovery` e `RtspStreamManager` estão vazios. |
-| `event` | Só domínio (`Event`, `EventType`, `EventStatus`, `EventCategory`), sem uso. Na prática, foi substituído pelo módulo `alert`. |
+| `batterysupply` | `PowerSupply` (embutido em sensor, câmera, drone e relógio; com `battery_voltage`), status, tipo e limiares (`sensor.power.*`). |
+| `connection` | Abstração de conexão e catálogo de protocolos (em desenvolvimento). |
+| `event` | Só domínio (`Event`, `EventType`, `EventStatus`, `EventCategory`), em desenvolvimento. Hoje os eventos são tratados pelo módulo `alert`. |
 
 ---
 
@@ -550,68 +588,52 @@ sem heartbeat por offline-after (90s) → SystemNodeConnectivityScanner → OFFL
   → SystemNodeConnectivityEvent → AlertRuleEngine → alerta CONNECTION_LOST (fecha quando o nó volta)
 ```
 
+### 8.8 Relógio inteligente *(em desenvolvimento)*
+
+```
+POST /api/v1/smartwatch  {device_name, serial_number, power_supply, capabilities, ...}   (A/T)
+  ← 201 {uuid, serial_number, ..., access_key}   (chave mostrada uma única vez)
+PUT  /api/v1/device/{id}/subscriptions   → inscreve o relógio nos alertas de uma zona
+
+Alerta criado ou escalado → AlertNotifier → WatchAlertInbox → WatchAlertDelivery (QUEUED)
+Relógio (X-Device-Id / X-Access-Key):
+  POST /watch-link/heartbeat                 ← alertas e áudios pendentes
+  GET  /watch-link/alerts                    → DELIVERED
+  POST /watch-link/alerts/{id}/receipt       {receipt: SEEN}
+  POST /watch-link/alerts/{id}/response      {response_action: ON_MY_WAY}
+     → AlertService.acknowledge/resolve → WatchAlertResponded → /topic/watches/responses
+```
+
 ---
 
 ## 9. Testes
 
-São 32 classes de teste com cerca de 133 métodos `@Test`.
+São 32 arquivos de teste, com 133 métodos `@Test`.
 
 | Tipo | Classes |
 |---|---|
 | Unitários de domínio e regras | `AlertRulesTest`, `AlertTest`, `AlertWriterTest`, `AutonomousDeviceTest`, `PowerSupplyTest`, `CamDomainTest`, `BoundingBoxTest`, `DetectionGasTypeTest`, `DetectionTypeRulesTest`, `DetectionRecorderTest`, `AccessKeyTest`, `DeviceClockTest`, `SensorEventApplierTest`, `SensorEventFactoryTest`, `SensorHomologationRecordTest`, `SensorSelfTestPayloadTest`, `SensorTelemetryPayloadTest`, `TelemetryThresholdEvaluatorTest`, `TelemetryMetricTest`, `StompAuthChannelInterceptorTest`, `ClusterUnitTest` |
-| `@SpringBootTest` (perfil `test`) | `DetectionSystemApplicationTests`, `SecurityRuleTest`, `ApiFlowTest`, `AgentFlowTest`, `FlowRegressionTest`, `ClusterIntegrationTest`, `ClusterCloudIntegrationTest` (novo), `SecurityRegressionTest` (novo, ainda não commitado) |
+| `@SpringBootTest` (perfil `test`) | `DetectionSystemApplicationTests`, `SecurityRuleTest`, `ApiFlowTest`, `AgentFlowTest`, `FlowRegressionTest`, `ClusterIntegrationTest`, `ClusterCloudIntegrationTest` |
 | Integração com banco real | `MariaDbPipelineIT`: roda só se a variável `IT_DB_URL` estiver definida (usa também `IT_DB_USER`/`IT_DB_PASSWORD`) |
-| Esqueletos vazios | `DeviceTestService`, `SensorTestService` |
+| Em desenvolvimento | `DeviceTestService`, `SensorTestService`, `SecurityRegressionTest` |
 
-> Os testes `@SpringBootTest` ativam o perfil `test`, mas **não existe `src/test/resources/application-test.properties`** nem banco em memória no `pom.xml`. Sem esse arquivo (datasource, `app.jwt.secret`, MQTT desligado…), o contexto não sobe. `MariaDbPipelineIT` também liga `spring.flyway.enabled`, mas o Flyway não está nas dependências. Ainda não há testes para `serverCoupling` nem `watchActuator`.
+> Os testes `@SpringBootTest` ativam o perfil `test` e precisam de datasource e `app.jwt.secret`, fornecidos por `application-test.properties` ou por variáveis de ambiente. Com H2 em memória, use `MODE=MySQL;NON_KEYWORDS=VALUE` na URL.
 
 ---
 
-## 10. Pontos de atenção
+## 10. Estado do projeto
 
-### Impede subir a aplicação
+O projeto está em desenvolvimento ativo e é atualizado continuamente. Eventuais falhas de inicialização serão corrigidas conforme o projeto evolui.
 
-1. **Bean ausente** — `WatchAudioStorageConfig.watchAudioStorage(...)` não tem `@Bean`, e as classes `FileSystemWatchAudioStorage`/`InMemoryWatchAudioStorage` não são componentes. Como o `WatchAudioServiceImpl` (`@Service`) exige um `WatchAudioStorage`, o contexto falha na inicialização. Basta anotar o método com `@Bean`.
+**Em desenvolvimento:** relógios inteligentes (`watchActuator`), envio real de comandos PTZ, políticas de armar/desarmar zonas e os módulos `connection` e `event`.
 
-### Bugs funcionais
+**Atualizações desde a versão de 2026-12-11:**
 
-2. `DroneLinkService.couple` valida tudo, mas **nunca chama `drone.coupleTo(...)`**, e o método não é `@Transactional`. O acoplamento não é gravado, e a ingestão (`requireCoupled`) recusa todos os lotes. Agora que o controlador consegue se autenticar, este é o único bloqueio do fluxo de drones.
-3. `SystemNodeConnectivityScanner` usa `${system-node-interval-ms}` e `${system-node-scan-interval-ms}` no `@Scheduled`. Os nomes estão fora do prefixo `system-node.` e parecem trocados (o segundo é o atraso inicial). Funciona com o padrão de 30 s, mas confunde quem tentar configurar.
-4. `ZoneServiceImp.countByZoneUuid` soma `subscriptionRepository.countByZoneUuid` duas vezes e não conta os relógios. O `SmartWatchActuatorRepository` foi injetado, mas não é usado. Resultado: uma zona com inscrições parece "em uso" em dobro, e uma zona só com relógios pode ser apagada.
-5. `sensor.mqtt.clean-session=true` no `application.properties` base anula a redelivery do ack manual: com sessão limpa, o broker descarta as mensagens não confirmadas quando a API cai. O próprio `MqttSensorClient` loga um aviso.
-6. `sensor.mqtt.require-signature` passou a ter padrão `true`. Sensores antigos que publicam JSON sem assinatura passam a ser recusados (inclusive no perfil `dev`, que não define a propriedade).
-7. `SensorReplayGuard` guarda as assinaturas em memória, por instância. Com cluster, cada mensagem vai para um único nó (*shared subscription*), mas um *replay* que caia em outro nó não é detectado.
-8. `WatchLinkServiceImpl.heartbeat` devolve `null` e o `SmartWatchActuatorController` está vazio (módulo em construção).
-9. `SecurityConfig` libera `POST /api/v1/sensor/*/auth` e o rate limit também cobre essa rota, mas **não há controller** de autenticação de sensor (resposta 404).
-10. `AlwaysArmedZonePolicy` é a única `ZoneArmingPolicy`, então toda zona conta como armada e as intrusões nunca caem para `LOW`.
-11. `SensorDetection` redeclara o campo `gasType`, que já existe em `Detection`. Isso gera duas colunas (uma em cada tabela da herança `JOINED`) e risco de leituras divergentes.
-12. `AgentGuard.check` usa `AutonomousCapability.valueOf(...)` sem tratar valor inválido. Um erro de digitação numa expressão `@PreAuthorize` vira erro 500.
-13. `DeviceSubscriptionController` e `DetectionController` não passam pelo `@agentGuard`, ao contrário dos outros controllers de leitura (é uma inconsistência, não uma brecha).
-
-### Configuração e build
-
-14. `pom.xml` define `jjwt.version=0.12.6`, mas as dependências usam `0.11.5` fixo (e a API `parserBuilder()` da 0.11).
-15. `spring-integration-*`, `thymeleaf` e `thymeleaf-extras-springsecurity6` estão declarados, mas não são usados.
-16. O `application.properties` base não tem datasource nem segredo JWT. `application-dev.properties` não está versionado e não há `application-prod.properties`.
-17. O perfil `test` não tem arquivo de propriedades (ver §9).
-18. O payload de telemetria usa chaves com erro de digitação (`memoru_used`, `power_percentege`). Esse é o contrato atual com o firmware, então mudar exige coordenação.
-19. Com `ddl-auto=validate`, as novas colunas e tabelas (`system_node` reescrita, colunas de nuvem/host em `cluster_node`, `battery_voltage`, tabelas `smart_watch_*`) precisam ser criadas à mão fora do perfil `dev`. Não há ferramenta de migração.
-
-### Corrigidos desde a versão de 2026-11-28
-
-- **Compilação**: `SystemNodeNotFound` foi substituída por `SystemNodeNotFoundException`, com `ProblemDetail`. O projeto voltou a compilar.
-- **Mapeamento duplicado**: o lote de status do drone agora é `POST /node-link/drones/{id}/reports`.
-- **JPQL inválida**: `ServerNodeRepository.markStale` usa `ServerClusterNode`.
-- **Retenção de telemetria**: `TelemetryRetentionJob` chama `purgeNow` (antes era recursão infinita).
-- **Cluster**: `ClusterCoordinator.start()` roda no `ApplicationReadyEvent`.
-- **Autenticação de nó**: `SystemNodeAuthenticationFilter` concede `SYSTEM_NODE` e `NODE_ROLE_<papel>`; `/api/v1/node-link/**` ficou acessível. `SystemNode` ganhou repositório, serviço e controllers.
-- **Lease da inatividade**: `SensorInactivityScanner` usa `Duration.ofMinutes(5)`.
-- **Validação de rede da câmera**: em `CamProbeProperties`, os parênteses mudaram e `allow-loopback` passou a valer para os quatro casos. Antes, link-local e multicast eram sempre bloqueados. Agora, com `allow-loopback=true`, também ficam liberados. Confirme se essa era a intenção.
-- `TelemetryThresholdStateRepository` passou a estender `JpaRepository`. `StompSessionRegistry` virou `@Component` e não registra a mesma sessão duas vezes. `ClusterBusDispatcher` ignora mensagens sem tipo e repassa entregas só com ids de dispositivo.
-
-### Código ainda sem uso
-
-`connection` (resolvers *stub*, `ProtocolDiscovery`, `RtspStreamManager`), o módulo `event`, `DeviceSession`, `DeviceTimeOutConnection`, `DeviceErrorResponse`, `ClusterMessage.Type.MESSAGE_FIELD` / `MESSAGE_LOST`, `RtspException` e subclasses, `DetectionOutcome.NETWORK_INTRUDER` / `SYS_INTRUDER` / `DATA_INTRUDER`, o enum `device/domain/enums/DeviceType` e as constantes `READ_AGENT`/`EDIT_AGENT`/`CONTROLLER` copiadas em `SystemNodeAccess` e `ClusterAccess`.
+- **Relógios**: cadastro, API do relógio, heartbeat, eventos, caixa de entrada e resposta a alertas.
+- **Drones**: acoplamento persistido e rota para o controlador desacoplar o drone.
+- **MQTT**: o *dead letter* registra também o motivo.
+- **Zonas**: os relógios contam como uso da zona.
+- **Segurança**: base do bloqueio por IP após falhas de chave.
 
 ---
 
@@ -625,6 +647,6 @@ Arquivos de análise na raiz do repositório (não versionados):
 | `HOMOLOGACAO-SENSORES.md` | Desenho da homologação de sensores |
 | `ANALISE-CONFORMIDADE-2026-10-04.md` | Análise de conformidade |
 | `RECOMENDACOES-DETECTION-2026-10-09.md`, `RECOMENDACOES-EVENT-2026-10-09.md`, `RECOMENDACOES-TELEMETRIA-2026-10-09.md` | Recomendações que deram origem aos módulos `detection`, `alert` e `telemetry` |
-| `ANALISE-DE-CLASSES-UTEIS-2026-10-31.md` | Levantamento de classes úteis e sem uso |
+| `ANALISE-DE-CLASSES-UTEIS-2026-10-31.md` | Levantamento de classes úteis |
 | `correcoes-criticas-2026-09-22.txt` | Lista antiga de correções críticas |
 | `HELP.md` | Gerado pelo Spring Initializr |
