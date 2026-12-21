@@ -650,3 +650,13 @@ Arquivos de análise na raiz do repositório (não versionados):
 | `ANALISE-DE-CLASSES-UTEIS-2026-10-31.md` | Levantamento de classes úteis |
 | `correcoes-criticas-2026-09-22.txt` | Lista antiga de correções críticas |
 | `HELP.md` | Gerado pelo Spring Initializr |
+
+
+##  Licença
+
+Licença ainda não definida.
+
+##  Contato
+
+Desenvolvido por **[Coelho Techne](https://github.com/Coelho-Techne)**
+✉️ coelhotechne@outlook.com.br
