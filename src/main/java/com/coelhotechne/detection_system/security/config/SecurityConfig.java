@@ -1,10 +1,7 @@
 package com.coelhotechne.detection_system.security.config;
 
 import com.coelhotechne.detection_system.security.application.CustomUserDetailsService;
-import com.coelhotechne.detection_system.security.config.device.CamAccessKeyAuthenticationFilter;
-import com.coelhotechne.detection_system.security.config.device.CamDeviceAuthenticationProvider;
-import com.coelhotechne.detection_system.security.config.device.SensorAccessKeyAuthenticationFilter;
-import com.coelhotechne.detection_system.security.config.device.SensorDeviceAuthenticationProvider;
+import com.coelhotechne.detection_system.security.config.device.*;
 import com.coelhotechne.detection_system.security.domain.enums.Role;
 import com.coelhotechne.detection_system.security.domain.jwt.JwtAuthenticationFilter;
 import com.coelhotechne.detection_system.security.domain.jwt.JwtTokenProvider;
@@ -46,6 +43,7 @@ public class SecurityConfig {
     private final CustomUserDetailsService userDetailsService;
     private final SystemNodeAuthenticator systemNodeAuthenticator;
     private final CamDeviceAuthenticationProvider camDeviceAuthenticationProvider;
+    private final WatchDeviceAuthenticationProvider watchDeviceAuthenticationProvider;
     private final SensorDeviceAuthenticationProvider sensorDeviceAuthenticationProvider;
 
     @Value("${springdoc.api-docs.enabled:false}")
@@ -68,6 +66,7 @@ public class SecurityConfig {
         return new ProviderManager(List.of(
                 authenticationProvider,
                 camDeviceAuthenticationProvider,
+                watchDeviceAuthenticationProvider   ,
                 sensorDeviceAuthenticationProvider
         ));
     }
@@ -76,8 +75,12 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,  AuthenticationManager authenticationManager) throws Exception {
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtTokenProvider,userDetailsService);
         CamAccessKeyAuthenticationFilter camDeviceFilter = new CamAccessKeyAuthenticationFilter(authenticationManager);
+        camDeviceFilter.withRateLimiter(limiter);
         SensorAccessKeyAuthenticationFilter sensorDeviceFilter = new SensorAccessKeyAuthenticationFilter(authenticationManager);
-        SystemNodeAuthenticationFilter systemNodeFilter= new SystemNodeAuthenticationFilter(systemNodeAuthenticator);
+        sensorDeviceFilter.withRateLimiter(limiter);
+        SystemNodeAuthenticationFilter systemNodeFilter= new SystemNodeAuthenticationFilter(systemNodeAuthenticator,limiter);
+        WatchAccessKeyAuthenticationFilter watchDeviceFilter = new WatchAccessKeyAuthenticationFilter(authenticationManager);
+        watchDeviceFilter.withRateLimiter(limiter);
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -105,6 +108,7 @@ public class SecurityConfig {
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(camDeviceFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(sensorDeviceFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(watchDeviceFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(systemNodeFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
