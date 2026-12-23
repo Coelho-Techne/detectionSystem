@@ -1,5 +1,6 @@
 package com.coelhotechne.detection_system.security.config.device;
 
+import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +21,7 @@ public abstract class DeviceAccessKeyAuthenticationFilter extends OncePerRequest
 
     private final AuthenticationManager authenticationManager;
     private final String pathPrefix;
+    private AuthRateLimiter authRateLimiter;
 
     protected DeviceAccessKeyAuthenticationFilter(AuthenticationManager authenticationManager, String pathPrefix) {
         this.authenticationManager = authenticationManager;
@@ -28,6 +30,10 @@ public abstract class DeviceAccessKeyAuthenticationFilter extends OncePerRequest
 
     protected abstract DeviceAuthenticationToken buildToken(UUID deviceId, String accessKey);
 
+    public DeviceAccessKeyAuthenticationFilter withRateLimiter(AuthRateLimiter rateLimiter){
+        this.authRateLimiter = rateLimiter;
+        return this;
+    }
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
