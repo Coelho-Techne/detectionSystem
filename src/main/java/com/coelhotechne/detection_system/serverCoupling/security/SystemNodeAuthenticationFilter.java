@@ -26,8 +26,8 @@ public class SystemNodeAuthenticationFilter extends OncePerRequestFilter {
     }
 
     public SystemNodeAuthenticationFilter(SystemNodeAuthenticator authenticator, AuthRateLimiter rateLimiter){
-        this.rateLimiter = rateLimiter;
         this.authenticator = authenticator;
+        this.rateLimiter = rateLimiter;
     }
 
     @Override
