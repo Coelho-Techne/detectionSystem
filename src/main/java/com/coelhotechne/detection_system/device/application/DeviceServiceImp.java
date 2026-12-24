@@ -9,6 +9,7 @@ import com.coelhotechne.detection_system.device.api.dto.auth.DeviceKeyGenerator;
 import com.coelhotechne.detection_system.device.domain.Device;
 import com.coelhotechne.detection_system.device.exceptions.DeviceIsAgentException;
 import com.coelhotechne.detection_system.device.exceptions.DeviceIsDroneException;
+import com.coelhotechne.detection_system.device.exceptions.DeviceIsSmartWatchException;
 import com.coelhotechne.detection_system.device.exceptions.DeviceNotFoundException;
 import com.coelhotechne.detection_system.device.infrastructure.DeviceAlertSubscriptionRepository;
 import com.coelhotechne.detection_system.device.infrastructure.DeviceRepository;
@@ -16,6 +17,7 @@ import com.coelhotechne.detection_system.device.infrastructure.DeviceRepository;
 import com.coelhotechne.detection_system.globalClass.security.AccessKeyHasher;
 import com.coelhotechne.detection_system.security.event.SessionRevocationEvent;
 import com.coelhotechne.detection_system.sentinelRegistry.domain.Drone;
+import com.coelhotechne.detection_system.watchActuator.domain.SmartWatchActuator;
 import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,9 +30,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-@AllArgsConstructor
+
 @Service
 @Log4j2
+@AllArgsConstructor
 public class DeviceServiceImp implements DeviceService{
 
     private final Clock clock;
@@ -54,6 +57,8 @@ public class DeviceServiceImp implements DeviceService{
         }
         if (device instanceof Drone){
             throw new DeviceIsDroneException(deviceId);
+        }if (device instanceof SmartWatchActuator){
+            throw new DeviceIsSmartWatchException(deviceId);
         }
         return device;
     }
