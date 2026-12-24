@@ -110,8 +110,9 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
                 .getAuthorities()
                 .stream()
                 .anyMatch(a -> DEVICE_AUTHORITY.equals(a.getAuthority()));
-        if (isDevice && !destination.equals("/topic/devices/"+ authentication.getName()+"/alerts")){
-            throw new MessageDeliveryException("A device can only subscribe to its own alerts");
+        String own = "/topic/devices/"+authentication.getName();
+        if (isDevice && !destination.equals(own+"/alerts") && !destination.equals(own+"/audio")){
+            throw new MessageDeliveryException("A device can only subscribe to its own alerts and audio");
         }
     }
     private void requireStillAuthorized(StompHeaderAccessor accessor){
