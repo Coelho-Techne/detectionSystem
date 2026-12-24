@@ -8,6 +8,7 @@ import com.coelhotechne.detection_system.sensor.infrastructure.SensorRepository;
 import com.coelhotechne.detection_system.sentinelRegistry.event.DroneFlightEventRecorded;
 import com.coelhotechne.detection_system.serverCoupling.event.SystemNodeConnectivityEvent;
 import com.coelhotechne.detection_system.telemetry.event.TelemetryThresholdEvent;
+import com.coelhotechne.detection_system.watchActuator.event.WatchEventRecorded;
 import com.coelhotechne.detection_system.zone.domain.Zone;
 import com.coelhotechne.detection_system.zone.domain.enums.ZoneType;
 import com.coelhotechne.detection_system.zone.infrastructure.ZoneRepository;
@@ -68,6 +69,11 @@ public class AlertRuleEngine {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onSystemNodeConnectivity(SystemNodeConnectivityEvent event){
         writer.apply(AlertRules.forSystemNode(event));
+    }
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT,fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onWatchEvent(WatchEventRecorded event){
+        writer.apply(WatchAlertRules.forWatchEvent(event));
     }
     private static UUID zoneIdOf(Sensor sensor){
         return sensor.getZone() == null ? null: sensor.getZone().getUuid();
