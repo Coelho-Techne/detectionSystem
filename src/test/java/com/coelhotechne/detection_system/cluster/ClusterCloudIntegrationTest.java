@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "cluster.cloud.instance-id=pod-cloud-a"
 })
 @AutoConfigureMockMvc
-@ActiveProfiles
+@ActiveProfiles("test")
 class ClusterCloudIntegrationTest {
     @Autowired
     MockMvc mvc;
