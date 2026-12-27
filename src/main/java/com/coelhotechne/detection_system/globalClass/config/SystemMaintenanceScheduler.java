@@ -9,8 +9,8 @@ public class SystemMaintenanceScheduler {
 
     @Scheduled(fixedDelay = 60000)
     @SchedulerLock(name = "systemMaintenance"
-    ,lockAtLeastFor = "30m",
-    lockAtMostFor = "10s")
+    ,lockAtLeastFor = "5m",
+    lockAtMostFor = "10m")
     public void executeMaintenance(){
         System.out.println("Performing system maintenance");
     }
