@@ -1,7 +1,7 @@
 package com.coelhotechne.detection_system.location.api.dto;
 
 
-import com.coelhotechne.detection_system.location.domain.Location;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import tools.jackson.databind.PropertyNamingStrategies;
