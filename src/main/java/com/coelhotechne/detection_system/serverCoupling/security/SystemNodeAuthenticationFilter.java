@@ -1,7 +1,9 @@
 package com.coelhotechne.detection_system.serverCoupling.security;
 
+import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimitFilter;
 import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimiter;
 import com.coelhotechne.detection_system.serverCoupling.application.SystemNodeAuthenticator;
+import com.coelhotechne.detection_system.serverCoupling.application.SystemNodePrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Optional;
 import java.util.UUID;
 
 public class SystemNodeAuthenticationFilter extends OncePerRequestFilter {
@@ -43,14 +46,20 @@ public class SystemNodeAuthenticationFilter extends OncePerRequestFilter {
         String id = request.getHeader(NODE_ID_HEADER);
         String key = request.getHeader(NODE_KEY_HEADER);
         if(id != null && key != null && SecurityContextHolder.getContext().getAuthentication() == null){
+            String ip = request.getRemoteAddr();
+            if(rateLimiter != null && rateLimiter.isKeyLocked(ip)){
+                AuthRateLimitFilter.tooManyRequests(response);
+                return;
+            }
+
             UUID nodeId = parse(id);
-            if (nodeId !=null){
-                authenticator.authenticate(nodeId,key).ifPresent(
-                        principal -> SecurityContextHolder.getContext().setAuthentication(new SystemNodeAuthenticationToken(principal))
-                );
+            Optional<SystemNodePrincipal>principal = nodeId == null ? Optional.empty() : authenticator.authenticate(nodeId,key);
+            if (principal.isPresent()){
+                SecurityContextHolder.getContext().setAuthentication(new SystemNodeAuthenticationToken(principal.get()));
+            } else if (rateLimiter != null) {
+                rateLimiter.recordKeyFailure(ip);
             }
         }
-
         filterChain.doFilter(request,response);
     }
 
