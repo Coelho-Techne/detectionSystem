@@ -53,13 +53,28 @@ public class SensorEventHandler {
         Sensor sensor = sensorRepository.findByNameAndZoneName(raw.sensorName(), raw.zoneName())
                 .orElseThrow(() -> new SensorNotFoundException(raw.sensorName(),
                         "Sensor '%s' not found in zone '%s'".formatted(raw.sensorName(), raw.zoneName())));
-        String body = authenticate(sensor,rawTopic,payload);
-        SensorTopic topic = new SensorTopic(sensor.getUuid(), raw.eventType());
-        SensorEvent event = eventFactory.create(topic, body);
-        eventProcessor.process(event);
+
+        Authenticated auth = authenticate(sensor,rawTopic,payload);
+        String sensorKey = sensor.getUuid().toString();
+        try {
+            SensorTopic topic = new SensorTopic(sensor.getUuid(),raw.eventType());
+            SensorEvent event = eventFactory.create(topic,auth.body());
+            eventProcessor.process(event);
+        }catch (RuntimeException e){
+        if (auth.replaySignature() != null){
+            replayGuard.release(sensorKey,auth.replaySignature());
+        }
+        throw e;
+        }
+        if (auth.replaySignature!=null){
+            replayGuard.confirm(sensorKey,auth.replaySignature());
+        }
     }
 
-    private String authenticate(Sensor sensor, String rawTopic, String payload){
+    private record Authenticated(String body, String replaySignature){
+    }
+
+    private Authenticated authenticate(Sensor sensor, String rawTopic, String payload){
         if (!SensorAuthServiceImpl.isAllowedToOperate(sensor)){
             throw new SensorAuthenticationException(sensor.getUuid().toString(),
                     "Sensor is out of operation (homologation rejected or removed); message discarded");
@@ -81,15 +96,16 @@ public class SensorEventHandler {
                     default -> "replay protection overload";
                 });
              }
+            return new Authenticated(parsed.body(),parsed.signatureHex());
             } else if (requireFreshSignature){
                 throw new SensorAuthenticationException(sensor.getUuid().toString(),"MQTT signature v1 rejected (sensor.mqtt.require-fresh-signature=true): use v2 with timestamp");
             }
-            return parsed.body();
+            return new Authenticated(parsed.body(),null);
         }
         if (requireSignature){
             throw new SensorAuthenticationException(sensor.getUuid().toString(),
                     "Unsigned MQTT payload rejected (sensor.mqtt.require-signature=true)");
         }
-        return payload;
+        return new Authenticated(payload,null);
     }
 }
