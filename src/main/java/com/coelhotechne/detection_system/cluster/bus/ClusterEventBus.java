@@ -21,6 +21,10 @@ public interface ClusterEventBus {
         publish(new ClusterMessage(ClusterMessage.Type.ALERT_DELIVER,nodeId(),notification,deviceIds,null));
     }
 
+    default void relayStomp(String destination,Object payload){
+        publish( new ClusterMessage(ClusterMessage.Type.STOMP_RELAY,nodeId(),null,null,null,destination,payload));
+    }
+
     default void revokeSessions(Collection<String> principals){
         publish(new ClusterMessage(ClusterMessage.Type.SESSIONS_REVOKED,nodeId(),null,null,List.copyOf(principals)));
     }
