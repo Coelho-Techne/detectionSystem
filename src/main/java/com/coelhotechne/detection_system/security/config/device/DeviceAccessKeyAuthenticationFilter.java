@@ -1,18 +1,22 @@
 package com.coelhotechne.detection_system.security.config.device;
 
+import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimitFilter;
 import com.coelhotechne.detection_system.security.ratelimit.AuthRateLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.dao.DataAccessException;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.UUID;
 
 public abstract class DeviceAccessKeyAuthenticationFilter extends OncePerRequestFilter{
@@ -48,17 +52,36 @@ public abstract class DeviceAccessKeyAuthenticationFilter extends OncePerRequest
         String accessKey = request.getHeader(ACCESS_KEY_HEADER);
 
         if (deviceIdHeader != null && accessKey != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            String ip = request.getRemoteAddr();
+            if (authRateLimiter != null && authRateLimiter.isKeyLocked(ip)){
+                AuthRateLimitFilter.tooManyRequests(response);
+                return;
+            }
             try {
                 UUID deviceId = UUID.fromString(deviceIdHeader);
                 Authentication result = authenticationManager.authenticate(buildToken(deviceId, accessKey));
                 SecurityContextHolder.getContext().setAuthentication(result);
             } catch (IllegalArgumentException e) {
                 // X-Device-Id não é um UUID válido - não autentica, segue sem contexto.
+                if (authRateLimiter != null) authRateLimiter.recordKeyFailure(ip);
             } catch (AuthenticationException e) {
                 // accessKey inválida - idem, não estoura aqui.
+                if (authRateLimiter != null && !isInfrastructureFailure(e))authRateLimiter.recordKeyFailure(ip);
             }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    static  boolean isInfrastructureFailure(AuthenticationException e){
+        if (e instanceof AuthenticationServiceException){
+            return true;
+        }
+        for (Throwable t = e.getCause(); t != null; t = t.getCause()){
+            if (t instanceof DataAccessException || t instanceof SQLException){
+                return true;
+            }
+        }
+        return false;
     }
 }
