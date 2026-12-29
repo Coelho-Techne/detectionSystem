@@ -191,7 +191,7 @@ public class DroneLinkService {
     }
 
     private void checkWindow(UUID droneId,String field, int index,Instant at,Instant now){
-        if (at.isAfter(now.plus(properties.maxBackfill()))){
+        if (at.isAfter(now.plus(properties.maxClockSkew()))){
             throw DroneLinkException.outOfWindow(droneId,field,index,"timestamp is more than "+ properties.maxClockSkew()+" in the future(check the controller clock)");
         }
 
