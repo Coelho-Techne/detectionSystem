@@ -10,14 +10,20 @@ public record ClusterMessage(
         String origin,
         AlertNotification alert,
         List<UUID>deviceIds,
-        List<String>principals
+        List<String>principals,
+        String destination,
+        Object payload
 ) {
     public enum Type{
         ALERT_BROADCAST,
         ALERT_DELIVER,
         SESSIONS_REVOKED,
         MESSAGE_FIELD,
-        MESSAGE_LOST
+        MESSAGE_LOST,
+        STOMP_RELAY
+    }
+    public ClusterMessage(Type type, String origin,AlertNotification alert,List<UUID>deviceIds,List<String>principals){
+        this(type,origin,alert,deviceIds,principals,null,null);
     }
     public ClusterMessage{
         deviceIds = deviceIds == null ? List.of(): List.copyOf(deviceIds);
