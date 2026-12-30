@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
-class DetectionSystemApplicationTests {
+class DetectionSystemHomeApiApplicationTests {
 
     @Autowired
     private MqttClient mqttClient;
