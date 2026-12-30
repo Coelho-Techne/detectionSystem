@@ -1,5 +1,6 @@
 package com.coelhotechne.detection_system_home_api.watchActuator.application;
 
+import com.coelhotechne.detection_system_home_api.cluster.bus.ClusterEventBus;
 import com.coelhotechne.detection_system_home_api.watchActuator.domain.enums.WatchAudioDirection;
 import com.coelhotechne.detection_system_home_api.watchActuator.event.WatchAlertResponded;
 import com.coelhotechne.detection_system_home_api.watchActuator.event.WatchAudioStored;
@@ -17,19 +18,34 @@ public class WatchPushNotifier {
 
 
     private final ObjectProvider<SimpMessagingTemplate>messagingTemplates;
+    private final ObjectProvider<ClusterEventBus>clusterBus;
 
-    public WatchPushNotifier(ObjectProvider<SimpMessagingTemplate>messaging){
+    public WatchPushNotifier(ObjectProvider<SimpMessagingTemplate>messaging,
+                             ObjectProvider<ClusterEventBus>clusterBus){
         this.messagingTemplates = messaging;
+        this.clusterBus = clusterBus;
+
     }
+
+
+    private void send(String destination, Object payload){
+        messagingTemplates.ifAvailable(m -> m.convertAndSend(destination));
+        clusterBus.ifAvailable(bus -> {
+            if (bus.isActive()){
+                bus.relayStomp(destination,payload);
+            }
+        });
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAudio(WatchAudioStored event){
         String destination = event.direction() == WatchAudioDirection.TO_WATCH ?
                 WATCH_AUDIO.formatted(event.watchId())
                 : OPERATOR_AUDIO;
-        messagingTemplates.ifAvailable(m -> m.convertAndSend(destination,event));
+        send(destination,event);
     }
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onResponse(WatchAlertResponded event){
-        messagingTemplates.ifAvailable(m->m.convertAndSend(OPERATOR_RESPONSES,event));
+        send(OPERATOR_RESPONSES,event);
     }
 }
