@@ -6,10 +6,10 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-public class DetectionSystemApplication {
+public class DetectionSystemHomeApiApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(DetectionSystemApplication.class, args);
+		SpringApplication.run(DetectionSystemHomeApiApplication.class, args);
 	}
 
 }
