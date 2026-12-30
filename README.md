@@ -4,7 +4,7 @@
 
 > Revisão completa do código-fonte em **2026-12-21** (branch `master`, commit `ec67982` + alterações não commitadas).
 > Substitui a versão de 2026-12-11. O código é sempre a fonte de verdade: ao mudar este arquivo, atualize também o `README.en.md`.
-> Caminhos de pacote são relativos a `src/main/java/com/coelhotechne/detection_system/`.
+> Caminhos de pacote são relativos a `src/main/java/com/coelhotechne/detection_system_home_api/`.
 
 > 🚧 **Projeto em atualização contínua.** O código e esta documentação evoluem juntos; eventuais falhas de inicialização serão corrigidas ao longo do desenvolvimento.
 

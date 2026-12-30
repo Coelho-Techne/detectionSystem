@@ -4,7 +4,7 @@
 
 > Full source code review on **2026-12-21** (branch `master`, commit `ec67982` + uncommitted changes).
 > Replaces the 2026-12-11 version. The code is always the source of truth: when you change this file, update `README.md` too.
-> Package paths are relative to `src/main/java/com/coelhotechne/detection_system/`.
+> Package paths are relative to `src/main/java/com/coelhotechne/detection_system_home_api/`.
 
 > 🚧 **This project is continuously being updated.** The code and this documentation evolve together; any startup failures will be fixed as development progresses.
 
