@@ -613,7 +613,7 @@ São 32 arquivos de teste, com 133 métodos `@Test`.
 | Tipo | Classes |
 |---|---|
 | Unitários de domínio e regras | `AlertRulesTest`, `AlertTest`, `AlertWriterTest`, `AutonomousDeviceTest`, `PowerSupplyTest`, `CamDomainTest`, `BoundingBoxTest`, `DetectionGasTypeTest`, `DetectionTypeRulesTest`, `DetectionRecorderTest`, `AccessKeyTest`, `DeviceClockTest`, `SensorEventApplierTest`, `SensorEventFactoryTest`, `SensorHomologationRecordTest`, `SensorSelfTestPayloadTest`, `SensorTelemetryPayloadTest`, `TelemetryThresholdEvaluatorTest`, `TelemetryMetricTest`, `StompAuthChannelInterceptorTest`, `ClusterUnitTest` |
-| `@SpringBootTest` (perfil `test`) | `DetectionSystemApplicationTests`, `SecurityRuleTest`, `ApiFlowTest`, `AgentFlowTest`, `FlowRegressionTest`, `ClusterIntegrationTest`, `ClusterCloudIntegrationTest` |
+| `@SpringBootTest` (perfil `test`) | `DetectionSystemHomeApiApplicationTests`, `SecurityRuleTest`, `ApiFlowTest`, `AgentFlowTest`, `FlowRegressionTest`, `ClusterIntegrationTest`, `ClusterCloudIntegrationTest` |
 | Integração com banco real | `MariaDbPipelineIT`: roda só se a variável `IT_DB_URL` estiver definida (usa também `IT_DB_USER`/`IT_DB_PASSWORD`) |
 | Em desenvolvimento | `DeviceTestService`, `SensorTestService`, `SecurityRegressionTest` |
 
