@@ -66,7 +66,7 @@ class ClusterCloudIntegrationTest {
 
         mvc.perform(get("/api/v1/cluster/nodes").header(HttpHeaders.AUTHORIZATION,"Bearer "+token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.node_id=='cloud-a')].self").value(true))
-                .andExpect(jsonPath("$[?(@.node_id=='cloud-a')].zone").value("se-east-1b"));
+                .andExpect(jsonPath("$[?(@.node_id=='cloud-a')].zone").value("sa-east-1b"));
 
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
 
