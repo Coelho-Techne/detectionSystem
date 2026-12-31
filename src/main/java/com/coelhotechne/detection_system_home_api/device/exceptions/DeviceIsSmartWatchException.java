@@ -12,7 +12,7 @@ public class DeviceIsSmartWatchException extends ErrorResponseException {
     }
 
     private static ProblemDetail buildProblemDetail(UUID deviceId){
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Device"+deviceId+"is a smart watch; manage it through /api/v1/smartwatch");
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Device "+deviceId+" is a smart watch; manage it through /api/v1/smartwatch");
         pd.setTitle("Operation not allowed on smart watch");
         return pd;
     }
