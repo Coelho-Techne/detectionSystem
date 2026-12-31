@@ -12,6 +12,7 @@ import com.coelhotechne.detection_system_home_api.zone.domain.Zone;
 import com.coelhotechne.detection_system_home_api.zone.exceptions.ZoneInUseException;
 import com.coelhotechne.detection_system_home_api.zone.exceptions.ZoneNotFoundException;
 import com.coelhotechne.detection_system_home_api.zone.infrastructure.ZoneRepository;
+import com.coelhotechne.detection_system_home_api.zone.infrastructure.ZoneUsageCounter;
 import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -30,11 +31,7 @@ public class ZoneServiceImp implements ZoneService{
     private final Clock clock;
     private final ZoneMapper mapper;
     private final ZoneRepository repository;
-    private final CamRepository camRepository;
-    private final SensorRepository sensorRepository;
-    private final LocationRepository locationRepository;
-    private final DeviceAlertSubscriptionRepository subscriptionRepository;
-    private final SmartWatchActuatorRepository smartWatchActuatorRepository;
+    private final List<ZoneUsageCounter>usageCounters;
 
     @Override
     public Zone requireZone(UUID zoneId) {
@@ -87,11 +84,6 @@ public class ZoneServiceImp implements ZoneService{
     }
 
     private long countByZoneUuid(UUID uuid){
-        return sensorRepository.countByZoneUuid(uuid)
-                + camRepository.countByZoneUuid(uuid)
-                +locationRepository.countByZoneUuid(uuid)
-                + subscriptionRepository.countByZoneUuid(uuid)
-                +subscriptionRepository.countByZoneUuid(uuid)
-                +smartWatchActuatorRepository.countByZoneUuid(uuid);
+        return usageCounters.stream().mapToLong(c -> countByZoneUuid(uuid)).sum();
     }
 }
