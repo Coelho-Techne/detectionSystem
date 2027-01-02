@@ -1,7 +1,6 @@
 package com.coelhotechne.detection_system_home_api.zone.domain;
 
 
-import com.coelhotechne.detection_system_home_api.zone.api.dto.ZoneArmingResponse;
 import com.coelhotechne.detection_system_home_api.zone.domain.enums.ZoneArmingMode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -55,7 +54,7 @@ public class ZoneArmingEvent {
         return new ZoneArmingEvent(zone,ZoneArmingMode.DISARMED,until,user,now);
     }
 
-    public boolean isArmed(Instant at){
+    public boolean isArmedAt(Instant at){
         return mode == ZoneArmingMode.ARMED || (disarmedUntil != null && !at.isBefore(disarmedUntil));
     }
 
