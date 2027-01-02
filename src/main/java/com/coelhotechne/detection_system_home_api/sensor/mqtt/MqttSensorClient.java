@@ -214,6 +214,7 @@ public class MqttSensorClient implements MqttCallbackExtended{
             while (true){
                 try {
                     eventHandler.handle(topic,payload);
+                    failure = null;
                     ack(id,qos);
                     return;
                 }catch (RuntimeException ex){
