@@ -27,7 +27,7 @@ public class ZoneArmingServiceImpl implements ZoneArmingService{
     @Transactional(readOnly = true)
     public boolean isArmed(UUID zoneId, Instant at) {
         ZoneArmingEvent last = lastUntil(zoneId,at);
-        return last == null || last.isArmed(at);
+        return last == null || last.isArmedAt(at);
     }
 
     @Override
