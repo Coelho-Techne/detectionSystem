@@ -29,7 +29,7 @@ public class WatchPushNotifier {
 
 
     private void send(String destination, Object payload){
-        messagingTemplates.ifAvailable(m -> m.convertAndSend(destination));
+        messagingTemplates.ifAvailable(m -> m.convertAndSend(destination,payload));
         clusterBus.ifAvailable(bus -> {
             if (bus.isActive()){
                 bus.relayStomp(destination,payload);
