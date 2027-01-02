@@ -75,7 +75,7 @@ public class JdbcSensorReplayStore implements SensorReplayStore {
 
     @Override
     public int purgeOlderThan(long olderThanEpochSeconds) {
-        Integer n = template.execute(s -> jdbc.update("delete from sensor_ replay_seen where seen_epoch < ?",olderThanEpochSeconds));
+        Integer n = template.execute(s -> jdbc.update("delete from sensor_replay_seen where seen_epoch < ?",olderThanEpochSeconds));
         return n == null ? 0 : n;
     }
 }
