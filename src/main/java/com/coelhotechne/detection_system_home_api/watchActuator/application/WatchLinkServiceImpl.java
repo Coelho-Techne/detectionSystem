@@ -206,7 +206,7 @@ public class WatchLinkServiceImpl implements WatchLinkService {
         WatchAlertDelivery delivery = requireDelivery(watchId,alertId);
         WatchAlertResponseAction action = request.responseAction();
         if (delivery.getStatus() == WatchAlertDeliveryStatus.CLOSED){
-            throw new WatchLinkException(HttpStatus.CONFLICT,"Alert alread", "Alert "+alertId+" was already resolved or cleared",watchId);
+            throw new WatchLinkException(HttpStatus.CONFLICT,"Alert already closed", "Alert "+alertId+" was already resolved or cleared",watchId);
         }
         if (action.acknowledges() && !watchActuator.isCanAcknowledgeAlerts()){
             throw WatchLinkException.notAllowed(watchId,"This watch is not allowed to acknowledge alerts");
