@@ -84,6 +84,6 @@ public class ZoneServiceImp implements ZoneService{
     }
 
     private long countByZoneUuid(UUID uuid){
-        return usageCounters.stream().mapToLong(c -> countByZoneUuid(uuid)).sum();
+        return usageCounters.stream().mapToLong(c -> c.countByZone(uuid)).sum();
     }
 }
