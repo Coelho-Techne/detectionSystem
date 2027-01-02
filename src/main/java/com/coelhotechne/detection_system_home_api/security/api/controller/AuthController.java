@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -51,6 +52,8 @@ public class AuthController {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken
                             .unauthenticated(normalizedEmail, request.password()));
+        }catch (AuthenticationServiceException ex){
+            throw new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE,ex);
         } catch (AuthenticationException e) {
             rateLimiter.recordLoginFailure(normalizedEmail);
             throw new ErrorResponseException(HttpStatus.UNAUTHORIZED, e);
