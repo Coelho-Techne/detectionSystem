@@ -126,6 +126,7 @@ public class WatchAudioServiceImpl implements WatchAudioService{
     }
 
     @Override
+    @Transactional
     public int purgeExpired(int batchSize) {
         List<WatchAudioClip> expired = watchAudioClipRepository.findExpired(clock.instant(), PageRequest.of(0, batchSize));
         watchAudioClipRepository.deleteAll(expired);
@@ -141,7 +142,7 @@ public class WatchAudioServiceImpl implements WatchAudioService{
             throw WatchLinkException.audioRejected(watchId, HttpStatus.BAD_REQUEST,"audio body is empty");
         }
         if (content.length > properties.audioMaxBytes()){
-            throw WatchLinkException.audioRejected(watchId,HttpStatus.CONTENT_TOO_LARGE, "audio is larger than"+properties.audioMaxSize());
+            throw WatchLinkException.audioRejected(watchId,HttpStatus.CONTENT_TOO_LARGE, "audio is larger than "+properties.audioMaxSize());
         }
         WatchAudioFormat declared = WatchAudioFormat.ofContentType(upload.contentType()).orElseThrow(()-> WatchLinkException
                 .audioRejected(watchId,HttpStatus.UNSUPPORTED_MEDIA_TYPE,
