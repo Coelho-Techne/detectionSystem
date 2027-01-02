@@ -1,9 +1,7 @@
 package com.coelhotechne.detection_system_home_api.security.domain.jwt;
 
 import com.coelhotechne.detection_system_home_api.security.domain.enums.Role;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
 
@@ -38,6 +36,13 @@ public class JwtTokenProvider {
                 .signWith(key)
                 .compact();
     }
+    private static CompressionCodec rejectCompressed(Header<?> header){
+        if (header.getCompressionAlgorithm() != null){
+            throw new UnsupportedJwtException("Compressed tokens are not accepted");
+        }
+        return null;
+    }
+
     public Optional<Claims> parse(String token) {
         try {
             return Optional.of(Jwts.parserBuilder()
