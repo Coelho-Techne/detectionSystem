@@ -46,7 +46,8 @@ public class SystemNodeConnectivityScanner {
         this.repository = repository;
         this.eventPublisher = eventPublisher;
     }
-    @Scheduled(fixedDelayString = "${system-node-interval-ms:30000}",initialDelayString ="${system-node-scan-interval-ms:30000}")
+    @Scheduled(fixedDelayString = "${system-node.scan-interval-ms:30000}",
+            initialDelayString ="${system-node-scan-interval-ms:30000}")
     public void scan(){
         lockService.runExclusively(LOCK, Duration.ofMinutes(2),Duration.ofSeconds(20),this::sweep);
     }
