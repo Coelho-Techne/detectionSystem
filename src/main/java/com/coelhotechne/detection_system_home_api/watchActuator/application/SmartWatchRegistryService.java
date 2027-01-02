@@ -124,7 +124,7 @@ public class SmartWatchRegistryService {
     private void applyLinks(SmartWatchActuator watchActuator, SmartWatchActuatorData data){
         watchActuator.setZone(data.zoneId() == null ? null : zoneService.requireZone(data.zoneId()));
         if (data.wearerUserId() != null && !userRepository.existsById(data.wearerUserId())){
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"wearer_user_id"+data.wearerUserId()+" does not exist");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"wearer_user_id "+data.wearerUserId()+" does not exist");
         }
     }
     @Transactional(readOnly = true)
