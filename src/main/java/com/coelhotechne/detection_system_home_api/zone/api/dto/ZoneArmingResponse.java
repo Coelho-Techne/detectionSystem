@@ -14,6 +14,6 @@ public record ZoneArmingResponse (
 ){
     public static ZoneArmingResponse of(UUID zoneId, ZoneArmingEvent event, Instant at){
         return event == null ? new ZoneArmingResponse(zoneId,true,null,null,null):
-                new ZoneArmingResponse(zoneId,event.isArmed(at),event.getDisarmedUntil(),event.getChangedBy(),event.getChangedAt());
+                new ZoneArmingResponse(zoneId,event.isArmedAt(at),event.getDisarmedUntil(),event.getChangedBy(),event.getChangedAt());
     }
 }
