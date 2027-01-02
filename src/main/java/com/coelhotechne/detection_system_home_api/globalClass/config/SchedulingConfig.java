@@ -17,6 +17,7 @@ public class SchedulingConfig {
         scheduler.setPoolSize(4);
         scheduler.setThreadNamePrefix("scheduling-");
         scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
         scheduler.setAwaitTerminationSeconds(10);
         return scheduler;
     }
