@@ -45,6 +45,7 @@ public class DroneLinkService {
     private final DroneFlightEventRepository flightEventRepository;
     private final DroneStatusReportRepository statusReportRepository;
 
+    @Transactional
     public CoupledDroneResponse couple(SystemNodePrincipal controller, UUID droneId, String droneAccessKey){
         Drone drone =  registry.requireDrone(droneId);
         if (!accessKeyHasher.matches(droneAccessKey,drone.getAccessKey())){
@@ -196,7 +197,7 @@ public class DroneLinkService {
         }
 
         if (at.isBefore(now.minus(properties.maxBackfill()))){
-            throw DroneLinkException.outOfWindow(droneId,field,index,"timestamp is older than "+properties.maxClockSkew());
+            throw DroneLinkException.outOfWindow(droneId,field,index,"timestamp is older than "+properties.maxBackfill());
         }
 
     }
